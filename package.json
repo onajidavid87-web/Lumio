@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "setup:token": "node scripts/setup-testnet-token.mjs",
-    "swap:test": "node scripts/run-testnet-swap.mjs"
+    "swap:test": "node scripts/run-testnet-swap.mjs",
+    "seed:book": "node scripts/seed-orderbook.mjs",
+    "trade:test": "node scripts/test-offer-lifecycle.mjs"
   },
   "dependencies": {
     "@creit.tech/stellar-wallets-kit": "^2.8.0",

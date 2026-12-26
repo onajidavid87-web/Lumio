@@ -10,6 +10,7 @@ import { formatShortAddress } from "@/lib/stellar";
 const NAV_ITEMS = [
   { href: "/", label: "Wallet" },
   { href: "/swap", label: "Swap" },
+  { href: "/trade", label: "Trade" },
 ];
 
 export function Navbar() {
@@ -32,7 +33,17 @@ export function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#090A0F]/85 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#090A0F]/90 backdrop-blur-md">
+      <div className="border-b border-[#10B981]/20 bg-[#10B981]/[0.09] px-4 py-1.5 text-center text-xs font-medium text-[#A7F3D0]">
+        <span className="font-semibold text-[#34D399]">
+          Testnet: no real money
+        </span>
+        <span className="hidden text-[#A7F3D0]/85 sm:inline">
+          {" "}
+          — balances, swaps, and trades use free Stellar Testnet tokens only.
+        </span>
+      </div>
+
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
         <div className="flex items-center gap-5">
           <Link href="/" className="flex items-center gap-2.5">
@@ -140,7 +151,7 @@ export function Navbar() {
       <div className="border-t border-white/[0.06] px-4 py-2 sm:hidden">
         <nav
           aria-label="Mobile navigation"
-          className="grid grid-cols-2 gap-1 rounded-2xl bg-[#12141C] p-1"
+          className="grid grid-cols-3 gap-1 rounded-2xl bg-[#12141C] p-1"
         >
           {NAV_ITEMS.map((item) => {
             const active = pathname === item.href;

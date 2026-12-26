@@ -1,36 +1,91 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Lumio — Stellar Testnet Wallet, Swap & DEX
 
-## Getting Started
+> **Testnet: no real money.** Lumio runs exclusively on Stellar Testnet (`https://horizon-testnet.stellar.org`). All balances, swaps, and limit offers use free test tokens.
 
-First, run the development server:
+Lumio is a clean, mobile-first Next.js + TypeScript web app for exploring Stellar Testnet:
+- **Wallet (`/`)**: Connect via Stellar Wallets Kit (Freighter / Varial, xBull, Albedo, LOBSTR, Rabet), view total / available / reserved XLM and all issued asset balances, fund new Testnet accounts via Friendbot, and add or remove assets (`changeTrust`) with one-tap USDC or custom assets.
+- **Swap (`/swap`)**: Instant Testnet swaps routed through Horizon `strictSendPaths` and executed with `Operation.pathPaymentStrictSend`, showing exchange rate, route hops, adjustable slippage, and clear handling for no route, low balance, missing trustline, and rejected signatures.
+- **Trade (`/trade`)**: Live `LUM / XLM` order book, Horizon price chart (`tradeAggregation`), recent trades, limit buy/sell offers (`manageBuyOffer` / `manageSellOffer`), and open offer cancellation.
+
+---
+
+## Screenshots
+
+### Wallet (Desktop & Mobile)
+
+| Desktop (`1440×900`) | Mobile (`390×844`) |
+| --- | --- |
+| ![Lumio Wallet Desktop](docs/screenshots/wallet-desktop.png) | ![Lumio Wallet Mobile](docs/screenshots/wallet-mobile.png) |
+
+### Swap (`/swap`)
+
+![Lumio Swap Page](docs/screenshots/swap-desktop.png)
+
+### Trade (`/trade`)
+
+![Lumio Trade Page](docs/screenshots/trade-desktop.png)
+
+---
+
+## First-Time Testnet Guide
+
+1. **Install a wallet** — Install [Freighter](https://www.freighter.app/), [xBull](https://xbull.app/), or [Albedo](https://albedo.link/) in your browser.
+2. **Switch to Testnet** — Open your wallet's network settings and select **Stellar Testnet**.
+3. **Fund your account** — Connect your wallet in Lumio and tap **Get test XLM** to receive free Testnet Lumens from Friendbot.
+4. **Add an asset** — Tap **Add USDC** (or **Add LUM** on the Swap / Trade pages) to authorize your wallet to hold that token.
+5. **Swap or trade** — Open **Swap** for instant path-payment swaps, or **Trade** to place and cancel limit offers on the `LUM / XLM` order book.
+
+---
+
+## Local Setup
+
+### Prerequisites
+- Node.js 20+
+- npm 10+
+
+### Install & Run
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Production Build & Checks
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npx tsc --noEmit
+npm run lint
+npm run build
+```
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+## Testnet Scripts
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+All scripts run against **Stellar Testnet** only. Secret keys are never written to `src/` or tracked in Git (`scripts/.secrets/` is gitignored).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Command | Description |
+| --- | --- |
+| `npm run setup:token` | Issues a fresh `LUM` test token, seeds an `XLM/LUM` AMM liquidity pool, writes public config to `src/lib/testnet-token.json`, and saves local keys only to gitignored `scripts/.secrets/testnet-keys.json`. |
+| `npm run swap:test` | Funds an ephemeral in-memory Testnet account and runs a real `XLM → LUM` swap via Horizon `strictSendPaths` + `pathPaymentStrictSend`. |
+| `npm run seed:book` | Seeds resting `LUM / XLM` limit buy and sell offers on the order book using the local distributor account. |
+| `npm run trade:test` | Funds an ephemeral in-memory Testnet trader and executes placing a resting offer, filling an ask on the book, and cancelling the resting offer. |
 
-## Deploy on Vercel
+---
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Deploying to Vercel
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Push this repository to a public GitHub repo (verify `scripts/.secrets/` is not tracked).
+2. Import the repository in [Vercel](https://vercel.com/new) — Next.js is detected automatically with zero required environment variables.
+3. Click **Deploy**.
+
+---
+
+## Tech Stack
+
+- [Next.js](https://nextjs.org/) (App Router) & TypeScript
+- [Tailwind CSS](https://tailwindcss.com/)
+- [`@stellar/stellar-sdk`](https://developers.stellar.org/)
+- [`@creit.tech/stellar-wallets-kit`](https://stellarwalletskit.dev/)
