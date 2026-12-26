@@ -1,0 +1,9 @@
+{
+  "code": "LUM",
+  "name": "Lumio Test Token",
+  "issuer": "GDPFCX2L5MQZK6DNX3F2FFOYKAKSPYCCPLSCUKROBP364RKXWKP537J4",
+  "poolId": "5689bebea02ae8862e9943d4207c8237cd596198bdd81e2f9bd8f9ce330852c2",
+  "setupTxHash": "0f95e423c3a9e6f87e34ecb6ea4286a791440737edd259d578c7733e006f0979",
+  "network": "testnet",
+  "createdAt": "2026-12-26T09:16:50.868Z"
+}
