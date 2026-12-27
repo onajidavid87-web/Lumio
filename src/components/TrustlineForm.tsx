@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Loader2,
   Plus,
+  X,
 } from "lucide-react";
 import { useWallet } from "@/context/WalletContext";
 import {
@@ -27,7 +28,7 @@ const USDC_ASSET = {
 
 type SubmitStage = "idle" | "building" | "signing" | "submitting";
 
-export function TrustlineForm() {
+export function TrustlineForm({ onClose }: { onClose?: () => void }) {
   const { address, isConnected, snapshot, refreshBalances } = useWallet();
 
   const [showCustom, setShowCustom] = useState(false);
@@ -125,13 +126,26 @@ export function TrustlineForm() {
   return (
     <section
       id="add-asset"
-      className="fintech-card scroll-mt-24 rounded-3xl p-5 sm:p-6 lg:sticky lg:top-24"
+      className="fintech-card w-full rounded-3xl p-5 sm:p-6"
     >
-      <div className="mb-4">
-        <h2 className="text-base font-semibold text-[#F8FAFC]">Add asset</h2>
-        <p className="mt-0.5 text-xs text-[#8E95A9]">
-          Add an asset to your wallet so you can receive and hold it.
-        </p>
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-[#F8FAFC]">Add asset</h2>
+          <p className="mt-0.5 text-xs text-[#8E95A9]">
+            Add an asset to your wallet so you can receive and hold it.
+          </p>
+        </div>
+
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close add asset modal"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-[#1A1D28] text-[#8E95A9] transition hover:border-white/20 hover:text-[#F8FAFC]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       <div className="space-y-4">

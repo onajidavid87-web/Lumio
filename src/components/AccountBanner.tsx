@@ -6,7 +6,6 @@ import {
   Check,
   Copy,
   Droplets,
-  Plus,
   RefreshCw,
   Wallet,
 } from "lucide-react";
@@ -38,11 +37,6 @@ export function AccountBanner() {
     await navigator.clipboard.writeText(address);
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
-  };
-
-  const scrollToAddAsset = () => {
-    const el = document.getElementById("add-asset");
-    el?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const reserves =
@@ -168,8 +162,8 @@ export function AccountBanner() {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-3 pt-1">
-          {!isConnected ? (
+        {!isConnected && (
+          <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               type="button"
               onClick={connect}
@@ -179,17 +173,8 @@ export function AccountBanner() {
               <Wallet className="h-4 w-4" />
               {isConnecting ? "Connecting wallet..." : "Connect wallet"}
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={scrollToAddAsset}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[#10B981] px-5 py-3 text-sm font-semibold text-[#041B11] transition hover:bg-[#34D399] sm:flex-none"
-            >
-              <Plus className="h-4 w-4" />
-              Add asset
-            </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </section>
   );

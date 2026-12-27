@@ -8,6 +8,7 @@ import {
   Coins,
   Copy,
   Loader2,
+  Plus,
   Trash2,
 } from "lucide-react";
 import { useWallet } from "@/context/WalletContext";
@@ -71,7 +72,11 @@ function getAssetSubtitle(item: AccountBalanceItem): string {
   return "Stellar asset";
 }
 
-export function BalancesPanel() {
+export function BalancesPanel({
+  onOpenAddAsset,
+}: {
+  onOpenAddAsset?: () => void;
+}) {
   const {
     address,
     isConnected,
@@ -130,14 +135,25 @@ export function BalancesPanel() {
 
   return (
     <section className="fintech-card rounded-3xl p-5 sm:p-6">
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-base font-semibold text-[#F8FAFC]">Your assets</h2>
-        {isConnected && snapshot?.isFunded && (
-          <span className="text-xs font-medium text-[#8E95A9]">
-            {snapshot.balances.length}{" "}
-            {snapshot.balances.length === 1 ? "asset" : "assets"}
-          </span>
-        )}
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <h2 className="text-base font-semibold text-[#F8FAFC]">Your assets</h2>
+          {isConnected && snapshot?.isFunded && (
+            <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-[#8E95A9]">
+              {snapshot.balances.length}
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenAddAsset}
+          aria-label="Add asset"
+          title="Add asset"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#10B981]/15 text-[#34D399] ring-1 ring-[#10B981]/30 transition hover:bg-[#10B981] hover:text-[#041B11]"
+        >
+          <Plus className="h-4 w-4" />
+        </button>
       </div>
 
       {removeMessage && (

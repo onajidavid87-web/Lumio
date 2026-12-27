@@ -23,7 +23,7 @@ const GUIDE_STEPS = [
   {
     step: "4",
     title: "Add an asset",
-    detail: "Tap Add USDC below so your wallet can hold tokens.",
+    detail: "Tap + next to Your assets to add USDC or a custom token.",
   },
   {
     step: "5",
@@ -33,7 +33,7 @@ const GUIDE_STEPS = [
 ];
 
 export function FirstTimeGuide() {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
 
   return (
     <section className="fintech-card overflow-hidden rounded-3xl">
@@ -66,7 +66,7 @@ export function FirstTimeGuide() {
 
       {open && (
         <div className="border-t border-white/[0.07] px-5 py-4 sm:px-6">
-          <ol className="grid grid-cols-1 gap-3 sm:grid-cols-5">
+          <ol className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {GUIDE_STEPS.map((item) => (
               <li
                 key={item.step}
