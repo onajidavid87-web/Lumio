@@ -6,12 +6,15 @@ import {
   AlertTriangle,
   ArrowDownUp,
   CheckCircle2,
+  ChevronDown,
   ExternalLink,
   Loader2,
   Plus,
   SlidersHorizontal,
   Wallet,
 } from "lucide-react";
+import { TokenBadge, TokenSelectModal } from "@/components/TokenSelectModal";
+import { useToast } from "@/context/ToastContext";
 import { useWallet } from "@/context/WalletContext";
 import {
   TESTNET_EXPLORER_URL,
@@ -55,6 +58,11 @@ export function SwapCard() {
   const assetOptions = useMemo(
     () => buildSwapAssetOptions(snapshot),
     [snapshot]
+  );
+
+  const { toast } = useToast();
+  const [tokenPickerSide, setTokenPickerSide] = useState<"from" | "to" | null>(
+    null
   );
 
   const [fromId, setFromId] = useState<string>(NATIVE_XLM_OPTION.id);
@@ -316,6 +324,10 @@ export function SwapCard() {
       setStage("submitting");
       const result = await submitSignedXdr(signedXdr);
       await refreshBalances();
+      toast(
+        `Swapped ${formatStellarAmount(activeQuote.sourceAmount)} ${fromAsset.code} → ${toAsset.code}`,
+        "success"
+      );
       setSwapSuccess({
         sentAmount: formatStellarAmount(activeQuote.sourceAmount),
         fromCode: fromAsset.code,
@@ -372,7 +384,8 @@ export function SwapCard() {
         : "";
 
   return (
-    <section className="fintech-card mx-auto w-full max-w-lg rounded-3xl p-5 sm:p-6">
+    <>
+    <section className="fintech-hero mx-auto w-full max-w-lg rounded-3xl p-5 sm:p-6">
       <div className="mb-5 flex items-center justify-between">
         <div>
           <h1 className="text-lg font-semibold text-[#F8FAFC]">Swap</h1>
@@ -496,18 +509,20 @@ export function SwapCard() {
               />
             )}
 
-            <select
-              value={fromAsset.id}
-              onChange={(e) => handleSelectFrom(e.target.value)}
-              aria-label="Asset to pay"
-              className="shrink-0 rounded-full border border-white/[0.1] bg-[#12141C] px-3.5 py-2 text-sm font-semibold text-[#F8FAFC] focus:border-[#10B981] focus:outline-none"
+            <button
+              type="button"
+              onClick={() => setTokenPickerSide("from")}
+              aria-label="Select asset to pay"
+              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-white/[0.1] bg-[#12141C] py-1.5 pl-2 pr-3 text-sm font-semibold text-[#F8FAFC] transition hover:border-[#10B981]/45"
             >
-              {assetOptions.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.code}
-                </option>
-              ))}
-            </select>
+              <TokenBadge
+                code={fromAsset.code}
+                isNative={fromAsset.isNative}
+                size="sm"
+              />
+              <span>{fromAsset.code}</span>
+              <ChevronDown className="h-3.5 w-3.5 text-[#8E95A9]" />
+            </button>
           </div>
         </div>
 
@@ -571,18 +586,20 @@ export function SwapCard() {
               />
             )}
 
-            <select
-              value={toAsset.id}
-              onChange={(e) => handleSelectTo(e.target.value)}
-              aria-label="Asset to receive"
-              className="shrink-0 rounded-full border border-white/[0.1] bg-[#12141C] px-3.5 py-2 text-sm font-semibold text-[#F8FAFC] focus:border-[#10B981] focus:outline-none"
+            <button
+              type="button"
+              onClick={() => setTokenPickerSide("to")}
+              aria-label="Select asset to receive"
+              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-white/[0.1] bg-[#12141C] py-1.5 pl-2 pr-3 text-sm font-semibold text-[#F8FAFC] transition hover:border-[#10B981]/45"
             >
-              {assetOptions.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.code}
-                </option>
-              ))}
-            </select>
+              <TokenBadge
+                code={toAsset.code}
+                isNative={toAsset.isNative}
+                size="sm"
+              />
+              <span>{toAsset.code}</span>
+              <ChevronDown className="h-3.5 w-3.5 text-[#8E95A9]" />
+            </button>
           </div>
         </div>
 
@@ -788,5 +805,20 @@ export function SwapCard() {
         </div>
       </form>
     </section>
+
+    {tokenPickerSide && (
+      <TokenSelectModal
+        title={tokenPickerSide === "from" ? "Pay with" : "Receive"}
+        options={assetOptions}
+        selectedId={tokenPickerSide === "from" ? fromAsset.id : toAsset.id}
+        snapshot={snapshot}
+        onSelect={(id) => {
+          if (tokenPickerSide === "from") handleSelectFrom(id);
+          else handleSelectTo(id);
+        }}
+        onClose={() => setTokenPickerSide(null)}
+      />
+    )}
+    </>
   );
 }

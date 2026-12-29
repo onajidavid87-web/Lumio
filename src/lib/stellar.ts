@@ -2,6 +2,7 @@ import {
   Asset,
   BASE_FEE,
   Horizon,
+  Memo,
   Operation,
   StrKey,
   TransactionBuilder,
@@ -253,6 +254,70 @@ export async function buildChangeTrustXdr({
     .build();
 
   return tx.toXDR();
+}
+
+export interface BuildPaymentParams {
+  sourceAddress: string;
+  destination: string;
+  assetCode?: string;
+  assetIssuer?: string;
+  amount: string;
+  memoText?: string;
+}
+
+/**
+ * Builds an unsigned Stellar payment transaction XDR for native XLM or an issued asset.
+ */
+export async function buildPaymentXdr({
+  sourceAddress,
+  destination,
+  assetCode,
+  assetIssuer,
+  amount,
+  memoText,
+}: BuildPaymentParams): Promise<string> {
+  if (!StrKey.isValidEd25519PublicKey(destination)) {
+    throw new Error("Recipient must be a valid Stellar public key (G...).");
+  }
+  const numericAmount = Number(amount);
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    throw new Error("Enter an amount greater than 0.");
+  }
+
+  const asset =
+    assetCode && assetIssuer
+      ? new Asset(assetCode, assetIssuer)
+      : Asset.native();
+
+  const server = getHorizonServer();
+  const account = await server.loadAccount(sourceAddress);
+
+  let fee = BASE_FEE;
+  try {
+    const feeStats = await server.feeStats();
+    const p90 = Number(feeStats.fee_charged.p90);
+    if (Number.isFinite(p90) && p90 > 0) {
+      fee = String(Math.min(Math.max(p90, Number(BASE_FEE)), 100_000));
+    }
+  } catch {
+    fee = BASE_FEE;
+  }
+
+  const builder = new TransactionBuilder(account, {
+    fee,
+    networkPassphrase: getNetworkPassphrase(),
+    ...(memoText ? { memo: Memo.text(memoText.slice(0, 28)) } : {}),
+  })
+    .addOperation(
+      Operation.payment({
+        destination,
+        asset,
+        amount: numericAmount.toFixed(7),
+      })
+    )
+    .setTimeout(60);
+
+  return builder.build().toXDR();
 }
 
 /**

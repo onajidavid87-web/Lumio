@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   ArrowDownToLine,
@@ -8,16 +8,26 @@ import {
   Check,
   Copy,
   Droplets,
+  QrCode,
   RefreshCw,
+  Send,
   Wallet,
 } from "lucide-react";
 import { AnchorModal } from "@/components/AnchorModal";
+import { ReceiveModal } from "@/components/ReceiveModal";
+import { SendModal } from "@/components/SendModal";
+import { useToast } from "@/context/ToastContext";
 import { useWallet } from "@/context/WalletContext";
 import {
   calculateXlmReserves,
   formatShortAddress,
   formatStellarAmount,
 } from "@/lib/stellar";
+
+interface PriceFeed {
+  xlmUsd: number;
+  xlmChange24h: number | null;
+}
 
 export function AccountBanner() {
   const {
@@ -34,54 +44,114 @@ export function AccountBanner() {
     refreshBalances,
     fundTestnetAccount,
   } = useWallet();
+  const { toast } = useToast();
+
   const [copied, setCopied] = useState(false);
+  const [priceFeed, setPriceFeed] = useState<PriceFeed>({
+    xlmUsd: 0.25,
+    xlmChange24h: null,
+  });
   const [anchorFlow, setAnchorFlow] = useState<"deposit" | "withdraw" | null>(
     null
   );
+  const [showSend, setShowSend] = useState(false);
+  const [showReceive, setShowReceive] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/prices")
+      .then((r) => r.json())
+      .then((data: PriceFeed) => {
+        if (active && typeof data.xlmUsd === "number") {
+          setPriceFeed(data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleCopy = async () => {
     if (!address) return;
     await navigator.clipboard.writeText(address);
     setCopied(true);
+    toast("Wallet address copied", "success");
     setTimeout(() => setCopied(false), 1600);
   };
 
   const reserves =
     snapshot && snapshot.isFunded ? calculateXlmReserves(snapshot) : null;
 
+  const portfolioUsd = useMemo(() => {
+    if (!snapshot || !snapshot.isFunded) return 0;
+    let total = 0;
+    for (const line of snapshot.balances) {
+      const bal = Number(line.balance) || 0;
+      if (line.assetType === "native") {
+        total += bal * priceFeed.xlmUsd;
+      } else if (line.assetCode.toUpperCase() === "USDC") {
+        total += bal;
+      } else if (line.assetCode.toUpperCase() === "LUM") {
+        total += bal * 0.2 * priceFeed.xlmUsd;
+      }
+    }
+    return total;
+  }, [snapshot, priceFeed.xlmUsd]);
+
+  const formattedUsd = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(portfolioUsd);
+
   return (
     <>
-      <section className="fintech-card relative overflow-hidden rounded-3xl p-6 sm:p-7">
+      <section className="fintech-hero relative overflow-hidden rounded-3xl p-6 sm:p-7">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-[#10B981]/[0.08] blur-3xl"
+          className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-[#10B981]/[0.11] blur-3xl"
         />
 
         <div className="relative space-y-5">
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-1.5">
-              <p className="text-sm font-medium text-[#8E95A9]">
-                Total balance
-              </p>
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-medium text-[#8E95A9]">
+                  Total balance
+                </p>
+                {priceFeed.xlmChange24h !== null && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums ${
+                      priceFeed.xlmChange24h >= 0
+                        ? "bg-[#10B981]/15 text-[#34D399]"
+                        : "bg-red-500/15 text-red-400"
+                    }`}
+                  >
+                    XLM {priceFeed.xlmChange24h >= 0 ? "+" : ""}
+                    {priceFeed.xlmChange24h.toFixed(1)}%
+                  </span>
+                )}
+              </div>
 
               {!isConnected || !address ? (
                 <p className="text-4xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums sm:text-5xl">
-                  0.00{" "}
-                  <span className="text-xl font-medium text-[#8E95A9] sm:text-2xl">
-                    XLM
-                  </span>
+                  $0.00
                 </p>
               ) : isLoadingBalances && !snapshot ? (
                 <div className="h-12 w-52 animate-pulse rounded-xl bg-white/[0.06]" />
               ) : (
-                <p className="text-4xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums sm:text-5xl">
-                  {reserves
-                    ? formatStellarAmount(String(reserves.totalXlm))
-                    : "0.00"}{" "}
-                  <span className="text-xl font-medium text-[#8E95A9] sm:text-2xl">
-                    XLM
-                  </span>
-                </p>
+                <div className="space-y-1">
+                  <p className="text-4xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums sm:text-5xl">
+                    {formattedUsd}
+                  </p>
+                  {reserves && (
+                    <p className="font-mono text-xs text-[#8E95A9] tabular-nums">
+                      {formatStellarAmount(String(reserves.totalXlm))} XLM
+                    </p>
+                  )}
+                </div>
               )}
             </div>
 
@@ -91,7 +161,7 @@ export function AccountBanner() {
                 onClick={refreshBalances}
                 disabled={isLoadingBalances}
                 aria-label="Refresh balances"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.08] bg-[#1A1D28] text-[#8E95A9] transition hover:border-white/20 hover:text-[#F8FAFC] disabled:opacity-50"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.08] bg-[#171A25] text-[#8E95A9] transition hover:border-white/20 hover:text-[#F8FAFC] disabled:opacity-50"
               >
                 <RefreshCw
                   className={`h-4 w-4 ${isLoadingBalances ? "animate-spin text-[#10B981]" : ""}`}
@@ -101,16 +171,16 @@ export function AccountBanner() {
           </div>
 
           {isConnected && address && reserves && (
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
               <div>
                 <span className="text-[#8E95A9]">Available </span>
-                <span className="font-medium text-[#F8FAFC] tabular-nums">
+                <span className="font-mono font-medium text-[#F8FAFC] tabular-nums">
                   {formatStellarAmount(String(reserves.availableXlm))} XLM
                 </span>
               </div>
               <div>
                 <span className="text-[#8E95A9]">Reserved </span>
-                <span className="font-medium text-[#F8FAFC] tabular-nums">
+                <span className="font-mono font-medium text-[#F8FAFC] tabular-nums">
                   {reserves.reservedXlm.toFixed(1)} XLM
                 </span>
               </div>
@@ -130,23 +200,64 @@ export function AccountBanner() {
             </div>
           )}
 
+          {/* 4-button Fintech Action Row */}
           {isConnected && address && (
-            <div className="grid grid-cols-2 gap-2.5 pt-1 sm:max-w-xs">
+            <div className="grid grid-cols-4 gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setAnchorFlow("deposit")}
-                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#10B981] px-4 py-2.5 text-sm font-semibold text-[#041B11] transition hover:bg-[#34D399]"
+                className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-2.5 text-xs font-semibold transition sm:flex-row sm:gap-2 sm:px-4 ${
+                  anchorFlow === "deposit"
+                    ? "bg-[#10B981] text-[#041B11]"
+                    : "border border-white/[0.1] bg-[#171A25] text-[#F8FAFC] hover:border-white/25 hover:bg-[#1F2332]"
+                }`}
               >
-                <ArrowDownToLine className="h-4 w-4" />
-                Deposit
+                <ArrowDownToLine
+                  className={`h-4 w-4 ${anchorFlow === "deposit" ? "" : "text-[#8E95A9]"}`}
+                />
+                <span>Deposit</span>
               </button>
               <button
                 type="button"
                 onClick={() => setAnchorFlow("withdraw")}
-                className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/[0.1] bg-[#1A1D28] px-4 py-2.5 text-sm font-semibold text-[#F8FAFC] transition hover:border-white/25 hover:bg-[#222635]"
+                className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-2.5 text-xs font-semibold transition sm:flex-row sm:gap-2 sm:px-4 ${
+                  anchorFlow === "withdraw"
+                    ? "bg-[#10B981] text-[#041B11]"
+                    : "border border-white/[0.1] bg-[#171A25] text-[#F8FAFC] hover:border-white/25 hover:bg-[#1F2332]"
+                }`}
               >
-                <ArrowUpFromLine className="h-4 w-4 text-[#8E95A9]" />
-                Withdraw
+                <ArrowUpFromLine
+                  className={`h-4 w-4 ${anchorFlow === "withdraw" ? "" : "text-[#8E95A9]"}`}
+                />
+                <span>Withdraw</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSend(true)}
+                className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-2.5 text-xs font-semibold transition sm:flex-row sm:gap-2 sm:px-4 ${
+                  showSend
+                    ? "bg-[#10B981] text-[#041B11]"
+                    : "border border-white/[0.1] bg-[#171A25] text-[#F8FAFC] hover:border-white/25 hover:bg-[#1F2332]"
+                }`}
+              >
+                <Send
+                  className={`h-4 w-4 ${showSend ? "" : "text-[#8E95A9]"}`}
+                />
+                <span>Send</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowReceive(true)}
+                className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-2.5 text-xs font-semibold transition sm:flex-row sm:gap-2 sm:px-4 ${
+                  showReceive
+                    ? "bg-[#10B981] text-[#041B11]"
+                    : "border border-white/[0.1] bg-[#171A25] text-[#F8FAFC] hover:border-white/25 hover:bg-[#1F2332]"
+                }`}
+              >
+                <QrCode
+                  className={`h-4 w-4 ${showReceive ? "" : "text-[#8E95A9]"}`}
+                />
+                <span>Receive</span>
               </button>
             </div>
           )}
@@ -154,8 +265,8 @@ export function AccountBanner() {
           {!isConnected && (
             <p className="max-w-md text-sm leading-relaxed text-[#8E95A9]">
               Connect a Stellar wallet on{" "}
-              {network === "mainnet" ? "Mainnet" : "Testnet"} to view all your
-              balances, swap, and trade.
+              {network === "mainnet" ? "Mainnet" : "Testnet"} to manage
+              balances, swap instantly, and trade live order books.
             </p>
           )}
 
@@ -174,7 +285,7 @@ export function AccountBanner() {
           )}
 
           {isConnected && snapshot && !snapshot.isFunded && (
-            <div className="rounded-2xl border border-white/[0.08] bg-[#1A1D28] p-4">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#171A25] p-4">
               <p className="text-sm font-medium text-[#F8FAFC]">
                 {network === "testnet"
                   ? "Your Testnet wallet needs XLM to get started"
@@ -218,6 +329,8 @@ export function AccountBanner() {
       {anchorFlow && (
         <AnchorModal flow={anchorFlow} onClose={() => setAnchorFlow(null)} />
       )}
+      {showSend && <SendModal onClose={() => setShowSend(false)} />}
+      {showReceive && <ReceiveModal onClose={() => setShowReceive(false)} />}
     </>
   );
 }

@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #090a0f;
-  --bg-card: #12141c;
-  --bg-elevated: #1a1d28;
+  --bg-canvas: #05070b;
+  --bg-card: rgba(18, 22, 34, 0.76);
+  --bg-elevated: rgba(26, 31, 46, 0.82);
   --ink-primary: #f8fafc;
-  --ink-secondary: #8e95a9;
+  --ink-secondary: #94a0b8;
   --accent: #10b981;
   --accent-hover: #34d399;
-  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-subtle: rgba(255, 255, 255, 0.095);
 }
 
 @theme inline {
@@ -24,6 +24,23 @@ html {
 
 body {
   background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(
+      1000px 480px at 50% -14%,
+      rgba(16, 185, 129, 0.17),
+      transparent 62%
+    ),
+    radial-gradient(
+      620px 360px at 88% 12%,
+      rgba(52, 211, 153, 0.075),
+      transparent 60%
+    ),
+    radial-gradient(
+      540px 320px at 12% 88%,
+      rgba(16, 185, 129, 0.06),
+      transparent 62%
+    );
+  background-attachment: fixed;
   color: var(--ink-primary);
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
 }
@@ -32,7 +49,134 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Glossy obsidian glass card */
 .fintech-card {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-subtle);
+  background:
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.055) 0%,
+      rgba(255, 255, 255, 0.012) 38%,
+      rgba(255, 255, 255, 0) 60%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(22, 27, 40, 0.82) 0%,
+      rgba(11, 14, 22, 0.9) 100%
+    );
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.095);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.11),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.35),
+    0 20px 48px -24px rgba(0, 0, 0, 0.9);
+}
+
+/* Elevated glossy hero card with single-pass launch sheen */
+.fintech-hero {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(
+      135deg,
+      rgba(52, 211, 153, 0.08) 0%,
+      rgba(255, 255, 255, 0.045) 28%,
+      rgba(255, 255, 255, 0) 58%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(25, 31, 46, 0.88) 0%,
+      rgba(12, 15, 24, 0.94) 100%
+    );
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.4),
+    0 28px 70px -24px rgba(0, 0, 0, 0.95),
+    0 0 48px -24px rgba(16, 185, 129, 0.32);
+}
+
+.fintech-hero::after {
+  content: "";
+  position: absolute;
+  inset: -40% -20%;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 34%,
+    rgba(255, 255, 255, 0.05) 44%,
+    rgba(167, 243, 208, 0.18) 50%,
+    rgba(255, 255, 255, 0.05) 56%,
+    transparent 66%
+  );
+  transform: translateX(-110%);
+  animation: lumioGlossSweep 1.25s cubic-bezier(0.22, 1, 0.36, 1) 120ms 1 forwards;
+}
+
+@keyframes lumioGlossSweep {
+  0% {
+    transform: translateX(-110%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(115%);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fintech-hero::after {
+    animation: none;
+    display: none;
+  }
+}
+
+/* Subtle glossy finish on primary emerald action buttons */
+button.bg-\[\#10B981\]:not(:disabled),
+a.bg-\[\#10B981\] {
+  background-image: linear-gradient(
+    180deg,
+    #34d399 0%,
+    #10b981 55%,
+    #059669 100%
+  );
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.34),
+    0 8px 24px -8px rgba(16, 185, 129, 0.55);
+}
+
+button.bg-\[\#10B981\]:not(:disabled):hover,
+a.bg-\[\#10B981\]:hover {
+  background-image: linear-gradient(
+    180deg,
+    #6ee7b7 0%,
+    #34d399 55%,
+    #10b981 100%
+  );
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.42),
+    0 10px 28px -6px rgba(16, 185, 129, 0.65);
+}
+
+@keyframes lumioFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.lumio-fade-in {
+  animation: lumioFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }

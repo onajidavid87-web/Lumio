@@ -113,7 +113,7 @@ export function PriceChart({
         horzLine: { color: "rgba(16, 185, 129, 0.45)", width: 1 },
       },
       width: container.clientWidth,
-      height: 260,
+      height: 310,
     });
 
     if (chartType === "candles") {
@@ -258,16 +258,16 @@ export function PriceChart({
         </div>
       </div>
 
-      <div className="relative min-h-[260px] w-full overflow-hidden rounded-2xl border border-white/[0.06] bg-[#0D0F16]">
+      <div className="relative min-h-[310px] w-full overflow-hidden rounded-2xl border border-white/[0.06] bg-[#0D0F16]">
         {isLoading && normalizedPoints.length === 0 ? (
-          <div className="h-[260px] w-full animate-pulse bg-white/[0.03]" />
+          <div className="h-[310px] w-full animate-pulse bg-white/[0.03]" />
         ) : normalizedPoints.length === 0 ? (
-          <div className="flex h-[260px] items-center justify-center px-4 text-center text-xs text-[#8E95A9]">
+          <div className="flex h-[310px] items-center justify-center px-4 text-center text-xs text-[#8E95A9]">
             No trade history yet for {pair.label}. Place a trade to populate the
             chart.
           </div>
         ) : (
-          <div ref={containerRef} className="h-[260px] w-full" />
+          <div ref={containerRef} className="h-[310px] w-full" />
         )}
       </div>
 
