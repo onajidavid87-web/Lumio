@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowDownUp,
   CheckCircle2,
   ExternalLink,
@@ -22,11 +23,15 @@ import {
 import {
   LUM_TESTNET_OPTION,
   NATIVE_XLM_OPTION,
+  SwapDirectionMode,
   SwapRouteQuote,
   buildSwapAssetOptions,
+  buildSwapStrictReceiveXdr,
   buildSwapStrictSendXdr,
+  computeMaximumSent,
   computeMinimumReceived,
   extractSwapErrorMessage,
+  findStrictReceiveRoute,
   findStrictSendRoute,
   getAvailableBalanceForAsset,
   hasTrustlineForAsset,
@@ -54,7 +59,9 @@ export function SwapCard() {
 
   const [fromId, setFromId] = useState<string>(NATIVE_XLM_OPTION.id);
   const [toId, setToId] = useState<string>(LUM_TESTNET_OPTION.id);
-  const [amount, setAmount] = useState<string>("10");
+  const [mode, setMode] = useState<SwapDirectionMode>("strict-send");
+  const [sendInput, setSendInput] = useState<string>("10");
+  const [receiveInput, setReceiveInput] = useState<string>("");
   const [slippage, setSlippage] = useState<number>(1);
   const [customSlippage, setCustomSlippage] = useState<string>("");
   const [showSlippage, setShowSlippage] = useState<boolean>(false);
@@ -93,21 +100,11 @@ export function SwapCard() {
     [snapshot, toAsset]
   );
 
-  const numericAmount = Number(amount);
-  const hasValidAmount = Number.isFinite(numericAmount) && numericAmount > 0;
+  const activeInputStr = mode === "strict-send" ? sendInput : receiveInput;
+  const activeNumeric = Number(activeInputStr);
+  const hasValidAmount = Number.isFinite(activeNumeric) && activeNumeric > 0;
 
-  const isLowBalance = useMemo(() => {
-    if (!isConnected || !snapshot?.isFunded || !hasValidAmount) return false;
-    if (availableFrom === null) return true;
-    return numericAmount > availableFrom;
-  }, [isConnected, snapshot, hasValidAmount, availableFrom, numericAmount]);
-
-  const isMissingTrustline = useMemo(() => {
-    if (!isConnected || !snapshot?.isFunded) return false;
-    return !hasTrustlineForAsset(snapshot, toAsset);
-  }, [isConnected, snapshot, toAsset]);
-
-  // Debounced Horizon path-finding
+  // Debounced Horizon path-finding (supports both strict-send and strict-receive)
   useEffect(() => {
     if (!hasValidAmount || fromAsset.id === toAsset.id) {
       return;
@@ -118,11 +115,18 @@ export function SwapCard() {
       setIsQuoting(true);
       setQuoteError(null);
       try {
-        const result = await findStrictSendRoute({
-          sourceAsset: fromAsset,
-          sourceAmount: amount,
-          destAsset: toAsset,
-        });
+        const result =
+          mode === "strict-send"
+            ? await findStrictSendRoute({
+                sourceAsset: fromAsset,
+                sourceAmount: sendInput,
+                destAsset: toAsset,
+              })
+            : await findStrictReceiveRoute({
+                sourceAsset: fromAsset,
+                destAsset: toAsset,
+                destAmount: receiveInput,
+              });
         if (cancelled) return;
         setQuote(result);
         setQuoteChecked(true);
@@ -140,19 +144,50 @@ export function SwapCard() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [amount, hasValidAmount, fromAsset, toAsset]);
+  }, [mode, sendInput, receiveInput, hasValidAmount, fromAsset, toAsset]);
 
   const activeQuote =
     hasValidAmount && fromAsset.id !== toAsset.id ? quote : null;
 
   const minReceived = useMemo(() => {
-    if (!activeQuote) return null;
+    if (!activeQuote || activeQuote.mode !== "strict-send") return null;
     return computeMinimumReceived(activeQuote.destinationAmount, slippage);
   }, [activeQuote, slippage]);
+
+  const maxSent = useMemo(() => {
+    if (!activeQuote || activeQuote.mode !== "strict-receive") return null;
+    return computeMaximumSent(activeQuote.sourceAmount, slippage);
+  }, [activeQuote, slippage]);
+
+  const requiredFromAmount = useMemo(() => {
+    if (mode === "strict-send") return Number(sendInput) || 0;
+    if (maxSent) return Number(maxSent) || 0;
+    if (activeQuote) return Number(activeQuote.sourceAmount) || 0;
+    return 0;
+  }, [mode, sendInput, maxSent, activeQuote]);
+
+  const isLowBalance = useMemo(() => {
+    if (!isConnected || !snapshot?.isFunded || requiredFromAmount <= 0) {
+      return false;
+    }
+    if (availableFrom === null) return true;
+    return requiredFromAmount > availableFrom;
+  }, [isConnected, snapshot, requiredFromAmount, availableFrom]);
+
+  const isMissingTrustline = useMemo(() => {
+    if (!isConnected || !snapshot?.isFunded) return false;
+    return !hasTrustlineForAsset(snapshot, toAsset);
+  }, [isConnected, snapshot, toAsset]);
+
+  const priceImpact = activeQuote?.priceImpactPercent ?? null;
+  const highPriceImpact = priceImpact !== null && priceImpact >= 5;
+  const moderatePriceImpact =
+    priceImpact !== null && priceImpact >= 1 && priceImpact < 5;
 
   const handleFlip = () => {
     setFromId(toId);
     setToId(fromId);
+    setMode("strict-send");
     setQuote(null);
     setQuoteChecked(false);
     setActionError(null);
@@ -160,9 +195,7 @@ export function SwapCard() {
   };
 
   const handleSelectFrom = (nextId: string) => {
-    if (nextId === toId) {
-      setToId(fromId);
-    }
+    if (nextId === toId) setToId(fromId);
     setFromId(nextId);
     setQuote(null);
     setQuoteChecked(false);
@@ -170,9 +203,7 @@ export function SwapCard() {
   };
 
   const handleSelectTo = (nextId: string) => {
-    if (nextId === fromId) {
-      setFromId(toId);
-    }
+    if (nextId === fromId) setFromId(toId);
     setToId(nextId);
     setQuote(null);
     setQuoteChecked(false);
@@ -181,11 +212,11 @@ export function SwapCard() {
 
   const handleMax = () => {
     if (availableFrom === null || availableFrom <= 0) return;
-    // Leave a tiny fee buffer for native XLM
     const safeMax = fromAsset.isNative
       ? Math.max(0, availableFrom - 0.01)
       : availableFrom;
-    setAmount(safeMax.toFixed(4).replace(/\.?0+$/, ""));
+    setMode("strict-send");
+    setSendInput(safeMax.toFixed(4).replace(/\.?0+$/, ""));
   };
 
   const handleSlippageInput = (value: string) => {
@@ -236,21 +267,36 @@ export function SwapCard() {
 
   const handleSwap = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!address || !activeQuote || !minReceived) return;
+    if (!address || !activeQuote) return;
 
     setActionError(null);
     setSwapSuccess(null);
 
     try {
       setStage("building");
-      const unsignedXdr = await buildSwapStrictSendXdr({
-        accountAddress: address,
-        sourceAsset: fromAsset,
-        sendAmount: amount,
-        destAsset: toAsset,
-        destMin: minReceived,
-        path: activeQuote.path,
-      });
+      let unsignedXdr: string;
+
+      if (activeQuote.mode === "strict-send") {
+        if (!minReceived) return;
+        unsignedXdr = await buildSwapStrictSendXdr({
+          accountAddress: address,
+          sourceAsset: fromAsset,
+          sendAmount: sendInput,
+          destAsset: toAsset,
+          destMin: minReceived,
+          path: activeQuote.path,
+        });
+      } else {
+        if (!maxSent) return;
+        unsignedXdr = await buildSwapStrictReceiveXdr({
+          accountAddress: address,
+          sourceAsset: fromAsset,
+          sendMax: maxSent,
+          destAsset: toAsset,
+          destAmount: receiveInput,
+          path: activeQuote.path,
+        });
+      }
 
       setStage("signing");
       let signedXdr: string;
@@ -271,7 +317,7 @@ export function SwapCard() {
       const result = await submitSignedXdr(signedXdr);
       await refreshBalances();
       setSwapSuccess({
-        sentAmount: formatStellarAmount(amount),
+        sentAmount: formatStellarAmount(activeQuote.sourceAmount),
         fromCode: fromAsset.code,
         receivedAmount: formatStellarAmount(activeQuote.destinationAmount),
         toCode: toAsset.code,
@@ -286,11 +332,7 @@ export function SwapCard() {
 
   const isBusy = stage !== "idle" || isAddingAsset;
   const noRouteFound =
-    hasValidAmount &&
-    !isQuoting &&
-    quoteChecked &&
-    !activeQuote &&
-    !quoteError;
+    hasValidAmount && !isQuoting && quoteChecked && !activeQuote && !quoteError;
 
   const canSwap =
     isConnected &&
@@ -315,13 +357,27 @@ export function SwapCard() {
     }
   })();
 
+  const displayedPayValue =
+    mode === "strict-send"
+      ? sendInput
+      : activeQuote
+        ? Number(activeQuote.sourceAmount).toFixed(4).replace(/\.?0+$/, "")
+        : "";
+
+  const displayedReceiveValue =
+    mode === "strict-receive"
+      ? receiveInput
+      : activeQuote
+        ? Number(activeQuote.destinationAmount).toFixed(4).replace(/\.?0+$/, "")
+        : "";
+
   return (
     <section className="fintech-card mx-auto w-full max-w-lg rounded-3xl p-5 sm:p-6">
       <div className="mb-5 flex items-center justify-between">
         <div>
           <h1 className="text-lg font-semibold text-[#F8FAFC]">Swap</h1>
           <p className="text-xs text-[#8E95A9]">
-            Instant Stellar Testnet swaps via Horizon routes
+            Type either side for exact-pay or exact-receive routing
           </p>
         </div>
 
@@ -382,9 +438,20 @@ export function SwapCard() {
 
       <form onSubmit={handleSwap} className="space-y-3">
         {/* You pay */}
-        <div className="rounded-2xl border border-white/[0.08] bg-[#1A1D28] p-4">
+        <div
+          className={`rounded-2xl border bg-[#1A1D28] p-4 transition ${
+            mode === "strict-send"
+              ? "border-[#10B981]/35"
+              : "border-white/[0.08]"
+          }`}
+        >
           <div className="mb-2 flex items-center justify-between text-xs text-[#8E95A9]">
-            <span>You pay</span>
+            <span>
+              You pay{" "}
+              {mode === "strict-receive" && activeQuote && (
+                <span className="text-[11px] text-[#6B7280]">(estimated)</span>
+              )}
+            </span>
             {isConnected && snapshot?.isFunded && (
               <div className="flex items-center gap-2">
                 <span className="tabular-nums">
@@ -407,19 +474,27 @@ export function SwapCard() {
           </div>
 
           <div className="flex items-center justify-between gap-3">
-            <input
-              type="text"
-              inputMode="decimal"
-              value={amount}
-              onChange={(e) => {
-                setAmount(e.target.value);
-                setSwapSuccess(null);
-                setActionError(null);
-              }}
-              placeholder="0.00"
-              aria-label="Amount to pay"
-              className="w-full min-w-0 bg-transparent font-mono text-2xl font-semibold text-[#F8FAFC] placeholder:text-[#4B5563] focus:outline-none tabular-nums"
-            />
+            {isQuoting && mode === "strict-receive" ? (
+              <div className="flex items-center gap-2 py-1 text-sm text-[#8E95A9]">
+                <Loader2 className="h-4 w-4 animate-spin text-[#10B981]" />
+                <span>Calculating...</span>
+              </div>
+            ) : (
+              <input
+                type="text"
+                inputMode="decimal"
+                value={displayedPayValue}
+                onChange={(e) => {
+                  setMode("strict-send");
+                  setSendInput(e.target.value);
+                  setSwapSuccess(null);
+                  setActionError(null);
+                }}
+                placeholder="0.00"
+                aria-label="Amount to pay"
+                className="w-full min-w-0 bg-transparent font-mono text-2xl font-semibold text-[#F8FAFC] placeholder:text-[#4B5563] focus:outline-none tabular-nums"
+              />
+            )}
 
             <select
               value={fromAsset.id}
@@ -448,10 +523,21 @@ export function SwapCard() {
           </button>
         </div>
 
-        {/* You receive */}
-        <div className="rounded-2xl border border-white/[0.08] bg-[#1A1D28] p-4">
+        {/* You receive (editable for strict-receive!) */}
+        <div
+          className={`rounded-2xl border bg-[#1A1D28] p-4 transition ${
+            mode === "strict-receive"
+              ? "border-[#10B981]/35"
+              : "border-white/[0.08]"
+          }`}
+        >
           <div className="mb-2 flex items-center justify-between text-xs text-[#8E95A9]">
-            <span>You receive</span>
+            <span>
+              You receive{" "}
+              {mode === "strict-send" && activeQuote && (
+                <span className="text-[11px] text-[#6B7280]">(estimated)</span>
+              )}
+            </span>
             {isConnected && snapshot?.isFunded && (
               <span className="tabular-nums">
                 Balance:{" "}
@@ -463,20 +549,27 @@ export function SwapCard() {
           </div>
 
           <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              {isQuoting ? (
-                <div className="flex items-center gap-2 text-sm text-[#8E95A9]">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#10B981]" />
-                  <span>Finding route...</span>
-                </div>
-              ) : (
-                <p className="truncate font-mono text-2xl font-semibold text-[#F8FAFC] tabular-nums">
-                  {activeQuote
-                    ? formatStellarAmount(activeQuote.destinationAmount)
-                    : "0.00"}
-                </p>
-              )}
-            </div>
+            {isQuoting && mode === "strict-send" ? (
+              <div className="flex items-center gap-2 py-1 text-sm text-[#8E95A9]">
+                <Loader2 className="h-4 w-4 animate-spin text-[#10B981]" />
+                <span>Finding route...</span>
+              </div>
+            ) : (
+              <input
+                type="text"
+                inputMode="decimal"
+                value={displayedReceiveValue}
+                onChange={(e) => {
+                  setMode("strict-receive");
+                  setReceiveInput(e.target.value);
+                  setSwapSuccess(null);
+                  setActionError(null);
+                }}
+                placeholder="0.00"
+                aria-label="Amount to receive"
+                className="w-full min-w-0 bg-transparent font-mono text-2xl font-semibold text-[#F8FAFC] placeholder:text-[#4B5563] focus:outline-none tabular-nums"
+              />
+            )}
 
             <select
               value={toAsset.id}
@@ -494,29 +587,72 @@ export function SwapCard() {
         </div>
 
         {/* Quote details */}
-        {activeQuote && minReceived && (
+        {activeQuote && (minReceived || maxSent) && (
           <div className="space-y-2 rounded-2xl border border-white/[0.07] bg-[#0D0F16] px-4 py-3.5 text-xs">
             <div className="flex items-center justify-between">
               <span className="text-[#8E95A9]">Rate</span>
               <span className="font-mono font-medium text-[#F8FAFC] tabular-nums">
-                1 {fromAsset.code} = {formatStellarAmount(String(activeQuote.rate))}{" "}
-                {toAsset.code}
+                1 {fromAsset.code} ={" "}
+                {formatStellarAmount(String(activeQuote.rate))} {toAsset.code}
               </span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[#8E95A9]">
-                Minimum received ({slippage}% slippage)
-              </span>
-              <span className="font-mono font-medium text-[#F8FAFC] tabular-nums">
-                {formatStellarAmount(minReceived)} {toAsset.code}
-              </span>
-            </div>
+
+            {minReceived && (
+              <div className="flex items-center justify-between">
+                <span className="text-[#8E95A9]">
+                  Minimum received ({slippage}% slippage)
+                </span>
+                <span className="font-mono font-medium text-[#F8FAFC] tabular-nums">
+                  {formatStellarAmount(minReceived)} {toAsset.code}
+                </span>
+              </div>
+            )}
+
+            {maxSent && (
+              <div className="flex items-center justify-between">
+                <span className="text-[#8E95A9]">
+                  Maximum sent ({slippage}% slippage)
+                </span>
+                <span className="font-mono font-medium text-[#F8FAFC] tabular-nums">
+                  {formatStellarAmount(maxSent)} {fromAsset.code}
+                </span>
+              </div>
+            )}
+
+            {priceImpact !== null && (
+              <div className="flex items-center justify-between">
+                <span className="text-[#8E95A9]">Price impact</span>
+                <span
+                  className={`font-mono font-medium tabular-nums ${
+                    highPriceImpact
+                      ? "text-red-400"
+                      : moderatePriceImpact
+                        ? "text-amber-300"
+                        : "text-[#34D399]"
+                  }`}
+                >
+                  {priceImpact < 0.05 ? "< 0.05%" : `${priceImpact.toFixed(2)}%`}
+                </span>
+              </div>
+            )}
+
             <div className="flex items-center justify-between">
               <span className="text-[#8E95A9]">Route</span>
               <span className="font-mono text-[#CBD5E1]">
                 {activeQuote.hopLabels.join(" → ")}
               </span>
             </div>
+          </div>
+        )}
+
+        {/* High price impact warning */}
+        {highPriceImpact && priceImpact !== null && (
+          <div className="flex items-start gap-2.5 rounded-2xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-xs text-red-200">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+            <span>
+              High price impact ({priceImpact.toFixed(2)}%). Your trade is large
+              relative to available Testnet liquidity.
+            </span>
           </div>
         )}
 

@@ -26,10 +26,14 @@ export interface SwapPathHop {
   asset_issuer?: string;
 }
 
+export type SwapDirectionMode = "strict-send" | "strict-receive";
+
 export interface SwapRouteQuote {
+  mode: SwapDirectionMode;
   sourceAmount: string;
   destinationAmount: string;
   rate: number;
+  priceImpactPercent: number | null;
   path: SwapPathHop[];
   hopLabels: string[];
 }
@@ -73,7 +77,10 @@ export function buildSwapAssetOptions(
 
   if (snapshot?.balances) {
     for (const line of snapshot.balances) {
-      if (line.assetType === "native" || line.assetType === "liquidity_pool_shares") {
+      if (
+        line.assetType === "native" ||
+        line.assetType === "liquidity_pool_shares"
+      ) {
         continue;
       }
       if (!line.assetIssuer) continue;
@@ -152,8 +159,42 @@ export function computeMinimumReceived(
   return Math.max(0.0000001, minVal).toFixed(7);
 }
 
+export function computeMaximumSent(
+  sourceAmount: string,
+  slippagePercent: number
+): string {
+  const numericSrc = Number(sourceAmount);
+  if (!Number.isFinite(numericSrc) || numericSrc <= 0) return "0.0000001";
+  const clampedSlippage = Math.min(Math.max(slippagePercent, 0), 50);
+  const maxVal = numericSrc * (1 + clampedSlippage / 100);
+  return maxVal.toFixed(7);
+}
+
+async function fetchSpotRateProbe(
+  sourceAsset: SwapAssetOption,
+  destAsset: SwapAssetOption
+): Promise<number | null> {
+  try {
+    const server = getHorizonServer();
+    const probeAmount = "0.1000000";
+    const page = await server
+      .strictSendPaths(toSdkAsset(sourceAsset), probeAmount, [
+        toSdkAsset(destAsset),
+      ])
+      .call();
+    if (!page.records?.length) return null;
+    const best = page.records.reduce((acc, cur) =>
+      Number(cur.destination_amount) > Number(acc.destination_amount) ? cur : acc
+    );
+    const dest = Number(best.destination_amount);
+    return Number.isFinite(dest) && dest > 0 ? dest / 0.1 : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Queries Stellar Testnet Horizon strict-send path finding and returns the best route.
+ * Queries Stellar Testnet Horizon strict-send path finding and computes price impact.
  */
 export async function findStrictSendRoute(params: {
   sourceAsset: SwapAssetOption;
@@ -170,11 +211,16 @@ export async function findStrictSendRoute(params: {
 
   const formattedAmount = numericAmount.toFixed(7);
   const server = getHorizonServer();
-  const page = await server
-    .strictSendPaths(toSdkAsset(params.sourceAsset), formattedAmount, [
-      toSdkAsset(params.destAsset),
-    ])
-    .call();
+  const [page, spotRate] = await Promise.all([
+    server
+      .strictSendPaths(toSdkAsset(params.sourceAsset), formattedAmount, [
+        toSdkAsset(params.destAsset),
+      ])
+      .call(),
+    numericAmount > 0.2
+      ? fetchSpotRateProbe(params.sourceAsset, params.destAsset)
+      : Promise.resolve(null),
+  ]);
 
   if (!page.records || page.records.length === 0) {
     return null;
@@ -189,6 +235,12 @@ export async function findStrictSendRoute(params: {
     return null;
   }
 
+  const executionRate = destNum / numericAmount;
+  const priceImpactPercent =
+    spotRate && spotRate > 0
+      ? Math.max(0, ((spotRate - executionRate) / spotRate) * 100)
+      : null;
+
   const path: SwapPathHop[] = (best.path ?? []).map((hop) => ({
     asset_type: hop.asset_type,
     asset_code: hop.asset_code,
@@ -197,17 +249,109 @@ export async function findStrictSendRoute(params: {
 
   const hopLabels = [
     params.sourceAsset.code,
-    ...path.map((h) => (h.asset_type === "native" ? "XLM" : h.asset_code ?? "?")),
+    ...path.map((h) =>
+      h.asset_type === "native" ? "XLM" : h.asset_code ?? "?"
+    ),
     params.destAsset.code,
   ];
 
   return {
+    mode: "strict-send",
     sourceAmount: best.source_amount,
     destinationAmount: best.destination_amount,
-    rate: destNum / numericAmount,
+    rate: executionRate,
+    priceImpactPercent,
     path,
     hopLabels,
   };
+}
+
+/**
+ * Queries Stellar Testnet Horizon strict-receive path finding ("I want to receive exact Y").
+ */
+export async function findStrictReceiveRoute(params: {
+  sourceAsset: SwapAssetOption;
+  destAsset: SwapAssetOption;
+  destAmount: string;
+}): Promise<SwapRouteQuote | null> {
+  const numericDest = Number(params.destAmount);
+  if (!Number.isFinite(numericDest) || numericDest <= 0) {
+    return null;
+  }
+  if (params.sourceAsset.id === params.destAsset.id) {
+    return null;
+  }
+
+  const formattedDest = numericDest.toFixed(7);
+  const server = getHorizonServer();
+  const [page, spotRate] = await Promise.all([
+    server
+      .strictReceivePaths(
+        [toSdkAsset(params.sourceAsset)],
+        toSdkAsset(params.destAsset),
+        formattedDest
+      )
+      .call(),
+    fetchSpotRateProbe(params.sourceAsset, params.destAsset),
+  ]);
+
+  if (!page.records || page.records.length === 0) {
+    return null;
+  }
+
+  // Pick route with lowest source_amount required
+  const best = page.records.reduce((acc, cur) =>
+    Number(cur.source_amount) < Number(acc.source_amount) ? cur : acc
+  );
+
+  const srcNum = Number(best.source_amount);
+  if (!Number.isFinite(srcNum) || srcNum <= 0) {
+    return null;
+  }
+
+  const executionRate = numericDest / srcNum;
+  const priceImpactPercent =
+    spotRate && spotRate > 0
+      ? Math.max(0, ((spotRate - executionRate) / spotRate) * 100)
+      : null;
+
+  const path: SwapPathHop[] = (best.path ?? []).map((hop) => ({
+    asset_type: hop.asset_type,
+    asset_code: hop.asset_code,
+    asset_issuer: hop.asset_issuer,
+  }));
+
+  const hopLabels = [
+    params.sourceAsset.code,
+    ...path.map((h) =>
+      h.asset_type === "native" ? "XLM" : h.asset_code ?? "?"
+    ),
+    params.destAsset.code,
+  ];
+
+  return {
+    mode: "strict-receive",
+    sourceAmount: best.source_amount,
+    destinationAmount: best.destination_amount,
+    rate: executionRate,
+    priceImpactPercent,
+    path,
+    hopLabels,
+  };
+}
+
+async function getSwapFee(): Promise<string> {
+  const server = getHorizonServer();
+  try {
+    const feeStats = await server.feeStats();
+    const p90 = Number(feeStats.fee_charged.p90);
+    if (Number.isFinite(p90) && p90 > 0) {
+      return String(Math.min(Math.max(p90, Number(BASE_FEE)), 100_000));
+    }
+  } catch {
+    // fallback
+  }
+  return BASE_FEE;
 }
 
 /**
@@ -227,18 +371,10 @@ export async function buildSwapStrictSendXdr(params: {
   }
 
   const server = getHorizonServer();
-  const account = await server.loadAccount(params.accountAddress);
-
-  let fee = BASE_FEE;
-  try {
-    const feeStats = await server.feeStats();
-    const p90 = Number(feeStats.fee_charged.p90);
-    if (Number.isFinite(p90) && p90 > 0) {
-      fee = String(Math.min(Math.max(p90, Number(BASE_FEE)), 100_000));
-    }
-  } catch {
-    fee = BASE_FEE;
-  }
+  const [account, fee] = await Promise.all([
+    server.loadAccount(params.accountAddress),
+    getSwapFee(),
+  ]);
 
   const tx = new TransactionBuilder(account, {
     fee,
@@ -251,6 +387,48 @@ export async function buildSwapStrictSendXdr(params: {
         destination: params.accountAddress,
         destAsset: toSdkAsset(params.destAsset),
         destMin: params.destMin,
+        path: params.path.map(toSdkHopAsset),
+      })
+    )
+    .setTimeout(60)
+    .build();
+
+  return tx.toXDR();
+}
+
+/**
+ * Builds an unsigned PathPaymentStrictReceive transaction XDR for Stellar Testnet.
+ */
+export async function buildSwapStrictReceiveXdr(params: {
+  accountAddress: string;
+  sourceAsset: SwapAssetOption;
+  sendMax: string;
+  destAsset: SwapAssetOption;
+  destAmount: string;
+  path: SwapPathHop[];
+}): Promise<string> {
+  const numericDest = Number(params.destAmount);
+  if (!Number.isFinite(numericDest) || numericDest <= 0) {
+    throw new Error("Enter a receive amount greater than 0.");
+  }
+
+  const server = getHorizonServer();
+  const [account, fee] = await Promise.all([
+    server.loadAccount(params.accountAddress),
+    getSwapFee(),
+  ]);
+
+  const tx = new TransactionBuilder(account, {
+    fee,
+    networkPassphrase: Networks.TESTNET,
+  })
+    .addOperation(
+      Operation.pathPaymentStrictReceive({
+        sendAsset: toSdkAsset(params.sourceAsset),
+        sendMax: params.sendMax,
+        destination: params.accountAddress,
+        destAsset: toSdkAsset(params.destAsset),
+        destAmount: numericDest.toFixed(7),
         path: params.path.map(toSdkHopAsset),
       })
     )
@@ -284,6 +462,7 @@ export function extractSwapErrorMessage(err: unknown): string {
     }
     if (
       opCodes.includes("op_under_destmin") ||
+      opCodes.includes("op_over_source_max") ||
       opCodes.includes("op_too_few_offers")
     ) {
       return "Price moved beyond your slippage tolerance. Try increasing slippage or lowering the amount.";
