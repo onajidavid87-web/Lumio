@@ -14,16 +14,61 @@ async function ensureKitInitialized() {
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
-    const [{ StellarWalletsKit }, { defaultModules }, { Networks }] =
-      await Promise.all([
-        import("@creit.tech/stellar-wallets-kit/sdk"),
-        import("@creit.tech/stellar-wallets-kit/modules/utils"),
-        import("@creit.tech/stellar-wallets-kit/types"),
-      ]);
+    const [
+      { StellarWalletsKit },
+      { defaultModules },
+      { FreighterModule },
+      { Networks },
+    ] = await Promise.all([
+      import("@creit.tech/stellar-wallets-kit/sdk"),
+      import("@creit.tech/stellar-wallets-kit/modules/utils"),
+      import("@creit.tech/stellar-wallets-kit/modules/freighter"),
+      import("@creit.tech/stellar-wallets-kit/types"),
+    ]);
 
     const active = getActiveNetwork();
+    const modules = [new FreighterModule(), ...defaultModules()];
+
+    // Enable WalletConnect v2 (Reown) for direct mobile wallet deep-linking
+    // (LOBSTR Mobile, Freighter Mobile, xBull Mobile, Hana, etc.)
+    const wcProjectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID?.trim();
+    if (wcProjectId) {
+      try {
+        const { WalletConnectModule, WalletConnectTargetChain } = await import(
+          "@creit.tech/stellar-wallets-kit/modules/wallet-connect"
+        );
+        modules.unshift(
+          new WalletConnectModule({
+            projectId: wcProjectId,
+            allowedChains: [
+              WalletConnectTargetChain.TESTNET,
+              WalletConnectTargetChain.PUBLIC,
+            ],
+            metadata: {
+              name: "Lumio",
+              description:
+                "Non-custodial Stellar Exchange, Swap, Bridge & Shield",
+              url:
+                typeof window !== "undefined"
+                  ? window.location.origin
+                  : "https://lumio-linka12.vercel.app",
+              icons: [
+                `${
+                  typeof window !== "undefined"
+                    ? window.location.origin
+                    : "https://lumio-linka12.vercel.app"
+                }/icon-192.png`,
+              ],
+            },
+          })
+        );
+      } catch {
+        // Fallback cleanly to built-in modules if WalletConnect fails to init
+      }
+    }
+
     StellarWalletsKit.init({
-      modules: defaultModules(),
+      modules,
       network: active === "mainnet" ? Networks.PUBLIC : Networks.TESTNET,
       authModal: {
         showInstallLabel: true,
