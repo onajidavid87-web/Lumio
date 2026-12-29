@@ -526,6 +526,139 @@ export async function fetchAccountActivity(
   });
 }
 
+export interface ClaimableBalanceItem {
+  id: string;
+  assetCode: string;
+  assetIssuer: string | null;
+  isNative: boolean;
+  amount: string;
+  sponsor: string | null;
+  lastModifiedTime: string;
+}
+
+interface HorizonClaimableBalanceRecord {
+  id: string;
+  asset: string;
+  amount: string;
+  sponsor?: string;
+  last_modified_time?: string;
+}
+
+function parseCanonicalAsset(assetStr: string): {
+  assetCode: string;
+  assetIssuer: string | null;
+  isNative: boolean;
+} {
+  if (assetStr === "native") {
+    return { assetCode: "XLM", assetIssuer: null, isNative: true };
+  }
+  const [code, issuer] = assetStr.split(":");
+  return {
+    assetCode: code || "ASSET",
+    assetIssuer: issuer || null,
+    isNative: false,
+  };
+}
+
+/**
+ * Fetches pending Stellar Claimable Balances waiting for an account on Horizon.
+ */
+export async function fetchClaimableBalances(
+  accountAddress: string,
+  limit = 20
+): Promise<ClaimableBalanceItem[]> {
+  if (!StrKey.isValidEd25519PublicKey(accountAddress)) {
+    return [];
+  }
+
+  const res = await fetch(
+    `${getHorizonUrl()}/claimable_balances?claimant=${accountAddress}&limit=${limit}&order=desc`,
+    { cache: "no-store" }
+  );
+
+  if (res.status === 404) {
+    return [];
+  }
+  if (!res.ok) {
+    throw new Error(`Horizon claimable balances error (${res.status})`);
+  }
+
+  const data = (await res.json()) as {
+    _embedded?: { records?: HorizonClaimableBalanceRecord[] };
+  };
+  const records = data._embedded?.records ?? [];
+
+  return records.map((rec) => {
+    const parsed = parseCanonicalAsset(rec.asset);
+    return {
+      id: rec.id,
+      assetCode: parsed.assetCode,
+      assetIssuer: parsed.assetIssuer,
+      isNative: parsed.isNative,
+      amount: rec.amount,
+      sponsor: rec.sponsor ?? null,
+      lastModifiedTime: rec.last_modified_time ?? "",
+    };
+  });
+}
+
+export interface BuildClaimBalanceParams {
+  accountAddress: string;
+  balanceId: string;
+  assetCode: string;
+  assetIssuer: string | null;
+  isNative: boolean;
+  needsTrustline: boolean;
+}
+
+/**
+ * Builds an atomic Stellar transaction XDR that adds the missing trustline (if needed)
+ * and claims a pending Claimable Balance in a single signature.
+ */
+export async function buildClaimBalanceXdr({
+  accountAddress,
+  balanceId,
+  assetCode,
+  assetIssuer,
+  isNative,
+  needsTrustline,
+}: BuildClaimBalanceParams): Promise<string> {
+  const server = getHorizonServer();
+  const account = await server.loadAccount(accountAddress);
+
+  let fee = BASE_FEE;
+  try {
+    const feeStats = await server.feeStats();
+    const p90 = Number(feeStats.fee_charged.p90);
+    if (Number.isFinite(p90) && p90 > 0) {
+      fee = String(Math.min(Math.max(p90, Number(BASE_FEE)), 100_000));
+    }
+  } catch {
+    fee = BASE_FEE;
+  }
+
+  const builder = new TransactionBuilder(account, {
+    fee,
+    networkPassphrase: getNetworkPassphrase(),
+  });
+
+  if (needsTrustline && !isNative && assetIssuer) {
+    builder.addOperation(
+      Operation.changeTrust({
+        asset: new Asset(assetCode, assetIssuer),
+      })
+    );
+  }
+
+  builder.addOperation(
+    Operation.claimClaimableBalance({
+      balanceId,
+    })
+  );
+
+  return builder.setTimeout(60).build().toXDR();
+}
+
 /**
  * Extracts a human-readable error message from Horizon or Stellar SDK errors.
  */
