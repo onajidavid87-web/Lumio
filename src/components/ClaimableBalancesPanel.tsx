@@ -4,11 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
-  Coins,
   Gift,
   Loader2,
   RefreshCw,
 } from "lucide-react";
+import { CoinLogo } from "@/components/CoinLogo";
 import { usePrivacy } from "@/context/PrivacyContext";
 import { useToast } from "@/context/ToastContext";
 import { useWallet } from "@/context/WalletContext";
@@ -30,32 +30,7 @@ function ClaimAssetIcon({
   code: string;
   isNative: boolean;
 }) {
-  if (isNative) {
-    return (
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500 ring-1 ring-emerald-500/30">
-        <span className="font-mono text-xs font-bold">✦</span>
-      </div>
-    );
-  }
-  if (code.toUpperCase() === "USDC") {
-    return (
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#2775CA]/15 text-[#2775CA] ring-1 ring-[#2775CA]/35">
-        <span className="text-sm font-bold">$</span>
-      </div>
-    );
-  }
-  if (code.toUpperCase() === "LUM") {
-    return (
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-500/15 text-violet-500 ring-1 ring-violet-500/35">
-        <span className="text-[10px] font-bold">LUM</span>
-      </div>
-    );
-  }
-  return (
-    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-500 ring-1 ring-amber-500/30">
-      <Coins className="h-4 w-4" />
-    </div>
-  );
+  return <CoinLogo code={code} isNative={isNative} size="md" />;
 }
 
 export function ClaimableBalancesPanel() {

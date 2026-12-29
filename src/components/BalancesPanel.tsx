@@ -5,12 +5,12 @@ import {
   AlertCircle,
   Check,
   CheckCircle2,
-  Coins,
   Copy,
   Loader2,
   Plus,
   Trash2,
 } from "lucide-react";
+import { CoinLogo } from "@/components/CoinLogo";
 import { usePrivacy } from "@/context/PrivacyContext";
 import { useWallet } from "@/context/WalletContext";
 import {
@@ -24,54 +24,7 @@ import {
 import { parseKitError, signTxWithWalletKit } from "@/lib/wallet-kit";
 
 function AssetIcon({ code, isNative }: { code: string; isNative: boolean }) {
-  if (isNative) {
-    return (
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#10B981]/15 text-[#10B981] ring-1 ring-[#10B981]/30">
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          className="h-5 w-5"
-          aria-hidden="true"
-        >
-          <circle
-            cx="12"
-            cy="12"
-            r="5.5"
-            stroke="currentColor"
-            strokeWidth="1.75"
-          />
-          <path
-            d="M4 16L20 8M4 12.5L20 4.5"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-          />
-        </svg>
-      </div>
-    );
-  }
-
-  if (code.toUpperCase() === "USDC") {
-    return (
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#2775CA]/15 text-[#2775CA] ring-1 ring-[#2775CA]/35">
-        <span className="text-base font-bold">$</span>
-      </div>
-    );
-  }
-
-  if (code.toUpperCase() === "LUM") {
-    return (
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-violet-500/15 text-violet-500 ring-1 ring-violet-500/35">
-        <span className="text-xs font-bold tracking-tight">LUM</span>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-500 ring-1 ring-amber-500/30">
-      <Coins className="h-4 w-4" />
-    </div>
-  );
+  return <CoinLogo code={code} isNative={isNative} size="lg" />;
 }
 
 function getAssetSubtitle(item: AccountBalanceItem): string {

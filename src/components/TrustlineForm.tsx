@@ -11,6 +11,7 @@ import {
   Plus,
   X,
 } from "lucide-react";
+import { CoinLogo } from "@/components/CoinLogo";
 import { useWallet } from "@/context/WalletContext";
 import {
   TESTNET_EXPLORER_URL,
@@ -152,9 +153,7 @@ export function TrustlineForm({ onClose }: { onClose?: () => void }) {
         {/* One-tap USDC */}
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#1A1D28] p-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#2775CA]/15 text-base font-bold text-[#2775CA] ring-1 ring-[#2775CA]/35">
-              $
-            </div>
+            <CoinLogo code="USDC" size="lg" />
             <div>
               <p className="text-sm font-semibold text-[#F8FAFC]">USDC</p>
               <p className="text-xs text-[#8E95A9]">USD Coin on Testnet</p>

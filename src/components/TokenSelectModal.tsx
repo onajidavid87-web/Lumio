@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, Coins, Search, X } from "lucide-react";
+import { Check, Search, X } from "lucide-react";
+import { CoinLogo } from "@/components/CoinLogo";
 import { AccountSnapshot, formatShortAddress, formatStellarAmount } from "@/lib/stellar";
 import { SwapAssetOption, getAvailableBalanceForAsset } from "@/lib/swap";
 
@@ -23,44 +24,7 @@ export function TokenBadge({
   isNative: boolean;
   size?: "sm" | "md";
 }) {
-  const dims = size === "sm" ? "h-6 w-6 text-[10px]" : "h-9 w-9 text-xs";
-  if (isNative) {
-    return (
-      <span
-        className={`flex shrink-0 items-center justify-center rounded-full bg-[#10B981]/15 text-[#10B981] ring-1 ring-[#10B981]/30 ${dims}`}
-      >
-        <svg viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5" aria-hidden="true">
-          <circle cx="12" cy="12" r="5.5" stroke="currentColor" strokeWidth="1.8" />
-          <path d="M4 16L20 8M4 12.5L20 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-      </span>
-    );
-  }
-  if (code.toUpperCase() === "USDC") {
-    return (
-      <span
-        className={`flex shrink-0 items-center justify-center rounded-full bg-white/[0.1] font-semibold text-[#F8FAFC] ring-1 ring-white/[0.14] ${dims}`}
-      >
-        $
-      </span>
-    );
-  }
-  if (code.toUpperCase() === "LUM") {
-    return (
-      <span
-        className={`flex shrink-0 items-center justify-center rounded-full bg-[#10B981]/20 font-mono font-bold text-[#34D399] ring-1 ring-[#10B981]/35 ${dims}`}
-      >
-        L
-      </span>
-    );
-  }
-  return (
-    <span
-      className={`flex shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-[#CBD5E1] ring-1 ring-white/[0.1] ${dims}`}
-    >
-      <Coins className="h-3.5 w-3.5" />
-    </span>
-  );
+  return <CoinLogo code={code} isNative={isNative} size={size} />;
 }
 
 export function TokenSelectModal({

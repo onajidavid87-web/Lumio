@@ -16,6 +16,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+import { ChainLogo, CoinLogo } from "@/components/CoinLogo";
 import { useToast } from "@/context/ToastContext";
 import { useWallet } from "@/context/WalletContext";
 import {
@@ -66,36 +67,7 @@ interface ActiveBridgeProgress {
 }
 
 function ChainIcon({ chainId }: { chainId: BridgeChainId }) {
-  const styles: Record<BridgeChainId, { bg: string; label: string }> = {
-    stellar: {
-      bg: "bg-[#10B981]/18 text-[#34D399] ring-[#10B981]/35",
-      label: "✦",
-    },
-    base: {
-      bg: "bg-sky-500/18 text-sky-300 ring-sky-400/35",
-      label: "B",
-    },
-    solana: {
-      bg: "bg-violet-500/18 text-violet-300 ring-violet-400/35",
-      label: "S",
-    },
-    ethereum: {
-      bg: "bg-indigo-500/18 text-indigo-300 ring-indigo-400/35",
-      label: "Ξ",
-    },
-    arbitrum: {
-      bg: "bg-blue-500/18 text-blue-300 ring-blue-400/35",
-      label: "A",
-    },
-  };
-  const s = styles[chainId];
-  return (
-    <span
-      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold ring-1 ${s.bg}`}
-    >
-      {s.label}
-    </span>
-  );
+  return <ChainLogo chainId={chainId} size="sm" />;
 }
 
 export function BridgeCard() {
@@ -802,9 +774,7 @@ export function BridgeCard() {
                   className="w-full min-w-0 bg-transparent font-mono text-2xl font-semibold text-[#F8FAFC] placeholder:text-[#555B6E] focus:outline-none tabular-nums"
                 />
                 <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[#2775CA]/30 bg-[#12141C] px-3 py-1.5 text-xs font-semibold text-[#F8FAFC]">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#2775CA]/20 font-bold text-[11px] text-[#2775CA]">
-                    $
-                  </span>
+                  <CoinLogo code="USDC" size="xs" />
                   USDC
                 </span>
               </div>

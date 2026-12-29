@@ -11,6 +11,7 @@ import {
   Search,
   ShieldCheck,
 } from "lucide-react";
+import { CoinLogo } from "@/components/CoinLogo";
 import {
   DEFAULT_MARKET_PAIRS,
   MarketTicker,
@@ -152,9 +153,11 @@ export function MarketsList() {
                   className="grid grid-cols-12 items-center gap-3 px-5 py-4 transition hover:bg-white/[0.025]"
                 >
                   <div className="col-span-7 flex items-center gap-3 sm:col-span-4">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#10B981]/15 font-mono text-xs font-bold text-[#10B981] ring-1 ring-[#10B981]/30">
-                      {pair.base.code.slice(0, 4)}
-                    </div>
+                    <CoinLogo
+                      code={pair.base.code}
+                      isNative={pair.base.isNative}
+                      size="lg"
+                    />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         <span className="text-sm font-semibold text-[#F8FAFC]">
