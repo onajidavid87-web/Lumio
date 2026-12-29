@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Check, Copy, QrCode, X } from "lucide-react";
+import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useWallet } from "@/context/WalletContext";
 
 export function ReceiveModal({ onClose }: { onClose: () => void }) {
   const { address, network } = useWallet();
+  const { theme } = useTheme();
   const { toast } = useToast();
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [copied, setCopied] = useState(false);
@@ -19,8 +21,8 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
       width: 240,
       margin: 2,
       color: {
-        dark: "#F8FAFC",
-        light: "#0B0D14",
+        dark: theme === "light" ? "#0F172A" : "#F8FAFC",
+        light: theme === "light" ? "#FFFFFF" : "#0B0D14",
       },
     })
       .then((url) => {
@@ -30,7 +32,7 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
     return () => {
       active = false;
     };
-  }, [address]);
+  }, [address, theme]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

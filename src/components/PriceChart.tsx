@@ -9,6 +9,7 @@ import {
   type UTCTimestamp,
   createChart,
 } from "lightweight-charts";
+import { useTheme } from "@/context/ThemeContext";
 import { MarketPair } from "@/lib/markets";
 import { ChartTimeframe, PricePoint } from "@/lib/trade";
 
@@ -31,6 +32,7 @@ export function PriceChart({
   midPrice,
   isLoading,
 }: PriceChartProps) {
+  const { theme } = useTheme();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [chartType, setChartType] = useState<"candles" | "line">("candles");
 
@@ -88,23 +90,32 @@ export function PriceChart({
     const container = containerRef.current;
     if (!container || normalizedPoints.length === 0) return;
 
+    const isLight = theme === "light";
     const chart = createChart(container, {
       layout: {
-        background: { type: ColorType.Solid, color: "#0D0F16" },
-        textColor: "#8E95A9",
+        background: { type: ColorType.Solid, color: isLight ? "#F8FAFC" : "#0D0F16" },
+        textColor: isLight ? "#475569" : "#8E95A9",
         fontFamily: "var(--font-mono), ui-monospace, monospace",
         fontSize: 11,
       },
       grid: {
-        vertLines: { color: "rgba(255, 255, 255, 0.04)" },
-        horzLines: { color: "rgba(255, 255, 255, 0.04)" },
+        vertLines: {
+          color: isLight ? "rgba(15, 23, 42, 0.06)" : "rgba(255, 255, 255, 0.04)",
+        },
+        horzLines: {
+          color: isLight ? "rgba(15, 23, 42, 0.06)" : "rgba(255, 255, 255, 0.04)",
+        },
       },
       rightPriceScale: {
-        borderColor: "rgba(255, 255, 255, 0.08)",
+        borderColor: isLight
+          ? "rgba(15, 23, 42, 0.1)"
+          : "rgba(255, 255, 255, 0.08)",
         scaleMargins: { top: 0.12, bottom: 0.24 },
       },
       timeScale: {
-        borderColor: "rgba(255, 255, 255, 0.08)",
+        borderColor: isLight
+          ? "rgba(15, 23, 42, 0.1)"
+          : "rgba(255, 255, 255, 0.08)",
         timeVisible: true,
         secondsVisible: false,
       },
@@ -190,7 +201,7 @@ export function PriceChart({
       resizeObserver.disconnect();
       chart.remove();
     };
-  }, [normalizedPoints, chartType]);
+  }, [normalizedPoints, chartType, theme]);
 
   return (
     <section className="fintech-card rounded-3xl p-5 sm:p-6">

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { BottomNav } from "@/components/BottomNav";
+import { ThemeProvider } from "@/context/ThemeContext";
 import { ToastProvider } from "@/context/ToastContext";
 import { WalletProvider } from "@/context/WalletContext";
 
@@ -35,14 +36,16 @@ export default function RootLayout({
       className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#06070B] text-[#F8FAFC] selection:bg-[#10B981]/25 selection:text-[#34D399]">
-        <ToastProvider>
-          <WalletProvider>
-            {children}
-            <Suspense fallback={null}>
-              <BottomNav />
-            </Suspense>
-          </WalletProvider>
-        </ToastProvider>
+        <ThemeProvider>
+          <ToastProvider>
+            <WalletProvider>
+              {children}
+              <Suspense fallback={null}>
+                <BottomNav />
+              </Suspense>
+            </WalletProvider>
+          </ToastProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

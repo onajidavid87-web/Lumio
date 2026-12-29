@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, Copy, LogOut, User, Wallet } from "lucide-react";
+import { Check, Copy, LogOut, Moon, Sun, User, Wallet } from "lucide-react";
+import { useTheme } from "@/context/ThemeContext";
 import { useWallet } from "@/context/WalletContext";
 import { formatShortAddress } from "@/lib/stellar";
 
@@ -18,6 +19,7 @@ export function Navbar() {
     disconnect,
     openProfile,
   } = useWallet();
+  const { theme, toggleTheme } = useTheme();
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -76,6 +78,24 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={
+              theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+            }
+            title={
+              theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+            }
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.09] bg-[#12141C] text-[#8E95A9] transition hover:border-white/20 hover:text-[#F8FAFC]"
+          >
+            {theme === "dark" ? (
+              <Sun className="h-4 w-4" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+          </button>
+
           {!isConnected || !address ? (
             <button
               type="button"
