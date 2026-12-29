@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
       "Non-custodial Stellar wallet, instant DEX swap, live order book, AMM pools, multichain Circle CCTP USDC bridge, and one-time stealth receive.",
     start_url: "/",
     display: "standalone",
-    background_color: "#06070B",
+    background_color: "#eef4fa",
     theme_color: "#10B981",
     orientation: "portrait",
     icons: [

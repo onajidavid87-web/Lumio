@@ -21,10 +21,10 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<LumioTheme>("dark");
+  const [theme, setThemeState] = useState<LumioTheme>("light");
 
   useEffect(() => {
-    let initial: LumioTheme = "dark";
+    let initial: LumioTheme = "light";
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
       if (saved === "light" || saved === "dark") {
@@ -34,7 +34,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       // ignore storage errors
     }
     document.documentElement.dataset.theme = initial;
-    if (initial !== "dark") {
+    if (initial !== "light") {
       // Defer state sync to avoid synchronous setState in effect
       queueMicrotask(() => setThemeState(initial));
     }
