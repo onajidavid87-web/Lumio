@@ -1,6 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  AreaSeries,
+  CandlestickSeries,
+  ColorType,
+  HistogramSeries,
+  type UTCTimestamp,
+  createChart,
+} from "lightweight-charts";
 import { MarketPair } from "@/lib/markets";
 import { ChartTimeframe, PricePoint } from "@/lib/trade";
 
@@ -13,7 +21,7 @@ interface PriceChartProps {
   isLoading: boolean;
 }
 
-const TIMEFRAMES: ChartTimeframe[] = ["5m", "15m", "1H"];
+const TIMEFRAMES: ChartTimeframe[] = ["5m", "15m", "1H", "1D"];
 
 export function PriceChart({
   pair,
@@ -23,53 +31,166 @@ export function PriceChart({
   midPrice,
   isLoading,
 }: PriceChartProps) {
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [chartType, setChartType] = useState<"candles" | "line">("candles");
 
-  const latestPrice =
-    points.length > 0 ? points[points.length - 1].price : midPrice;
-  const firstPrice = points.length > 0 ? points[0].price : latestPrice;
+  // Deduplicate & strictly sort by UTC seconds for lightweight-charts
+  const normalizedPoints = useMemo(() => {
+    const bySec = new Map<number, PricePoint>();
+    for (const p of points) {
+      const sec = Math.floor(p.timestamp / 1000);
+      if (!Number.isFinite(sec) || !Number.isFinite(p.close)) continue;
+      const existing = bySec.get(sec);
+      if (!existing) {
+        bySec.set(sec, { ...p, timestamp: sec * 1000 });
+      } else {
+        bySec.set(sec, {
+          timestamp: sec * 1000,
+          open: existing.open,
+          high: Math.max(existing.high, p.high),
+          low: Math.min(existing.low, p.low),
+          close: p.close,
+          price: p.close,
+          volumeBase: existing.volumeBase + p.volumeBase,
+        });
+      }
+    }
+    return Array.from(bySec.values()).sort((a, b) => a.timestamp - b.timestamp);
+  }, [points]);
+
+  const latestPoint =
+    normalizedPoints.length > 0
+      ? normalizedPoints[normalizedPoints.length - 1]
+      : null;
+  const firstPoint = normalizedPoints.length > 0 ? normalizedPoints[0] : null;
+  const displayPrice = latestPoint ? latestPoint.close : midPrice;
   const priceChangePct =
-    firstPrice && latestPrice && firstPrice > 0
-      ? ((latestPrice - firstPrice) / firstPrice) * 100
+    firstPoint && latestPoint && firstPoint.open > 0
+      ? ((latestPoint.close - firstPoint.open) / firstPoint.open) * 100
       : null;
 
-  const activePoint =
-    hoveredIdx !== null && points[hoveredIdx] ? points[hoveredIdx] : null;
-  const displayPrice = activePoint ? activePoint.price : latestPrice;
+  const lowPrice = useMemo(
+    () =>
+      normalizedPoints.length
+        ? Math.min(...normalizedPoints.map((p) => p.low))
+        : null,
+    [normalizedPoints]
+  );
+  const highPrice = useMemo(
+    () =>
+      normalizedPoints.length
+        ? Math.max(...normalizedPoints.map((p) => p.high))
+        : null,
+    [normalizedPoints]
+  );
 
-  const width = 640;
-  const height = 210;
-  const padX = 12;
-  const padY = 18;
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || normalizedPoints.length === 0) return;
 
-  const prices = points.map((p) => p.price);
-  const minP = prices.length ? Math.min(...prices) : 0;
-  const maxP = prices.length ? Math.max(...prices) : 1;
-  const range = maxP - minP || Math.max(0.01, maxP * 0.05);
+    const chart = createChart(container, {
+      layout: {
+        background: { type: ColorType.Solid, color: "#0D0F16" },
+        textColor: "#8E95A9",
+        fontFamily: "var(--font-mono), ui-monospace, monospace",
+        fontSize: 11,
+      },
+      grid: {
+        vertLines: { color: "rgba(255, 255, 255, 0.04)" },
+        horzLines: { color: "rgba(255, 255, 255, 0.04)" },
+      },
+      rightPriceScale: {
+        borderColor: "rgba(255, 255, 255, 0.08)",
+        scaleMargins: { top: 0.12, bottom: 0.24 },
+      },
+      timeScale: {
+        borderColor: "rgba(255, 255, 255, 0.08)",
+        timeVisible: true,
+        secondsVisible: false,
+      },
+      crosshair: {
+        vertLine: { color: "rgba(16, 185, 129, 0.45)", width: 1 },
+        horzLine: { color: "rgba(16, 185, 129, 0.45)", width: 1 },
+      },
+      width: container.clientWidth,
+      height: 260,
+    });
 
-  const coords = points.map((p, idx) => {
-    const x =
-      points.length === 1
-        ? width / 2
-        : padX + (idx / (points.length - 1)) * (width - padX * 2);
-    const y =
-      height - padY - ((p.price - minP) / range) * (height - padY * 2);
-    return { x, y, point: p };
-  });
+    if (chartType === "candles") {
+      const candleSeries = chart.addSeries(CandlestickSeries, {
+        upColor: "#10B981",
+        downColor: "#EF4444",
+        borderVisible: false,
+        wickUpColor: "#34D399",
+        wickDownColor: "#F87171",
+        priceFormat: {
+          type: "price",
+          precision: 4,
+          minMove: 0.0001,
+        },
+      });
+      candleSeries.setData(
+        normalizedPoints.map((p) => ({
+          time: Math.floor(p.timestamp / 1000) as UTCTimestamp,
+          open: p.open,
+          high: p.high,
+          low: p.low,
+          close: p.close,
+        }))
+      );
+    } else {
+      const areaSeries = chart.addSeries(AreaSeries, {
+        lineColor: "#10B981",
+        topColor: "rgba(16, 185, 129, 0.28)",
+        bottomColor: "rgba(16, 185, 129, 0.0)",
+        lineWidth: 2,
+        priceFormat: {
+          type: "price",
+          precision: 4,
+          minMove: 0.0001,
+        },
+      });
+      areaSeries.setData(
+        normalizedPoints.map((p) => ({
+          time: Math.floor(p.timestamp / 1000) as UTCTimestamp,
+          value: p.close,
+        }))
+      );
+    }
 
-  const linePath =
-    coords.length >= 2
-      ? coords
-          .map(
-            (c, i) => `${i === 0 ? "M" : "L"} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`
-          )
-          .join(" ")
-      : "";
+    const volumeSeries = chart.addSeries(HistogramSeries, {
+      priceFormat: { type: "volume" },
+      priceScaleId: "volume",
+    });
+    chart.priceScale("volume").applyOptions({
+      scaleMargins: { top: 0.8, bottom: 0 },
+    });
+    volumeSeries.setData(
+      normalizedPoints.map((p) => ({
+        time: Math.floor(p.timestamp / 1000) as UTCTimestamp,
+        value: p.volumeBase,
+        color:
+          p.close >= p.open
+            ? "rgba(16, 185, 129, 0.28)"
+            : "rgba(239, 68, 68, 0.28)",
+      }))
+    );
 
-  const areaPath =
-    coords.length >= 2
-      ? `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${height} L ${coords[0].x.toFixed(1)} ${height} Z`
-      : "";
+    chart.timeScale().fitContent();
+
+    const resizeObserver = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (entry && entry.contentRect.width > 0) {
+        chart.applyOptions({ width: Math.floor(entry.contentRect.width) });
+      }
+    });
+    resizeObserver.observe(container);
+
+    return () => {
+      resizeObserver.disconnect();
+      chart.remove();
+    };
+  }, [normalizedPoints, chartType]);
 
   return (
     <section className="fintech-card rounded-3xl p-5 sm:p-6">
@@ -85,7 +206,7 @@ export function PriceChart({
                 {pair.counter.code}
               </span>
             </p>
-            {priceChangePct !== null && !activePoint && (
+            {priceChangePct !== null && (
               <span
                 className={`rounded-full px-2 py-0.5 font-mono text-xs font-medium tabular-nums ${
                   priceChangePct >= 0
@@ -98,112 +219,65 @@ export function PriceChart({
               </span>
             )}
           </div>
-          {activePoint && (
-            <p className="mt-0.5 text-[11px] text-[#8E95A9]">
-              {new Date(activePoint.timestamp).toLocaleString([], {
-                month: "short",
-                day: "numeric",
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </p>
-          )}
         </div>
 
-        <div className="flex items-center gap-1 rounded-full border border-white/[0.08] bg-[#0D0F16] p-1">
-          {TIMEFRAMES.map((tf) => (
-            <button
-              key={tf}
-              type="button"
-              onClick={() => onTimeframeChange(tf)}
-              className={`rounded-full px-2.5 py-1 text-xs font-semibold transition ${
-                timeframe === tf
-                  ? "bg-[#10B981] text-[#041B11]"
-                  : "text-[#8E95A9] hover:text-[#F8FAFC]"
-              }`}
-            >
-              {tf}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 rounded-full border border-white/[0.08] bg-[#0D0F16] p-1">
+            {(["candles", "line"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setChartType(mode)}
+                className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize transition ${
+                  chartType === mode
+                    ? "bg-white/[0.12] text-[#F8FAFC]"
+                    : "text-[#8E95A9] hover:text-[#F8FAFC]"
+                }`}
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1 rounded-full border border-white/[0.08] bg-[#0D0F16] p-1">
+            {TIMEFRAMES.map((tf) => (
+              <button
+                key={tf}
+                type="button"
+                onClick={() => onTimeframeChange(tf)}
+                className={`rounded-full px-2.5 py-1 text-xs font-semibold transition ${
+                  timeframe === tf
+                    ? "bg-[#10B981] text-[#041B11]"
+                    : "text-[#8E95A9] hover:text-[#F8FAFC]"
+                }`}
+              >
+                {tf}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      <div className="relative h-52 w-full overflow-hidden rounded-2xl border border-white/[0.06] bg-[#0D0F16]">
-        {isLoading && points.length === 0 ? (
-          <div className="h-full w-full animate-pulse bg-white/[0.03]" />
-        ) : coords.length === 0 ? (
-          <div className="flex h-full items-center justify-center px-4 text-center text-xs text-[#8E95A9]">
+      <div className="relative min-h-[260px] w-full overflow-hidden rounded-2xl border border-white/[0.06] bg-[#0D0F16]">
+        {isLoading && normalizedPoints.length === 0 ? (
+          <div className="h-[260px] w-full animate-pulse bg-white/[0.03]" />
+        ) : normalizedPoints.length === 0 ? (
+          <div className="flex h-[260px] items-center justify-center px-4 text-center text-xs text-[#8E95A9]">
             No trade history yet for {pair.label}. Place a trade to populate the
             chart.
           </div>
         ) : (
-          <svg
-            viewBox={`0 0 ${width} ${height}`}
-            preserveAspectRatio="none"
-            className="h-full w-full"
-            onMouseLeave={() => setHoveredIdx(null)}
-          >
-            <defs>
-              <linearGradient id="lumioChartFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#10B981" stopOpacity="0.24" />
-                <stop offset="100%" stopColor="#10B981" stopOpacity="0.0" />
-              </linearGradient>
-            </defs>
-
-            {[0.25, 0.5, 0.75].map((ratio) => (
-              <line
-                key={ratio}
-                x1={0}
-                x2={width}
-                y1={height * ratio}
-                y2={height * ratio}
-                stroke="rgba(255,255,255,0.05)"
-                strokeWidth="1"
-              />
-            ))}
-
-            {areaPath && <path d={areaPath} fill="url(#lumioChartFill)" />}
-            {linePath && (
-              <path
-                d={linePath}
-                fill="none"
-                stroke="#10B981"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            )}
-
-            {coords.map((c, idx) => (
-              <g key={`${c.point.timestamp}-${idx}`}>
-                <circle
-                  cx={c.x}
-                  cy={c.y}
-                  r={hoveredIdx === idx || coords.length === 1 ? 4.5 : 2.5}
-                  fill="#10B981"
-                  opacity={hoveredIdx === idx || coords.length <= 6 ? 1 : 0}
-                />
-                <rect
-                  x={Math.max(0, c.x - width / Math.max(coords.length * 2, 2))}
-                  y={0}
-                  width={width / Math.max(coords.length, 1)}
-                  height={height}
-                  fill="transparent"
-                  onMouseEnter={() => setHoveredIdx(idx)}
-                />
-              </g>
-            ))}
-          </svg>
+          <div ref={containerRef} className="h-[260px] w-full" />
         )}
       </div>
 
-      {points.length > 0 && (
+      {lowPrice !== null && highPrice !== null && (
         <div className="mt-3 flex items-center justify-between font-mono text-[11px] text-[#8E95A9] tabular-nums">
           <span>
-            Low {minP.toFixed(4)} {pair.counter.code}
+            Low {lowPrice.toFixed(4)} {pair.counter.code}
           </span>
           <span>
-            High {maxP.toFixed(4)} {pair.counter.code}
+            High {highPrice.toFixed(4)} {pair.counter.code}
           </span>
         </div>
       )}

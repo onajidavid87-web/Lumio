@@ -27,21 +27,80 @@ interface OpenOffersAndTradesProps {
   pair: MarketPair;
   openOffers: UserOpenOffer[];
   recentTrades: RecentTradeItem[];
+  myTrades: RecentTradeItem[];
   isLoadingTrades: boolean;
   isLoadingOffers: boolean;
   onOfferCancelled: () => Promise<void>;
+}
+
+function TradesTable({
+  pair,
+  trades,
+}: {
+  pair: MarketPair;
+  trades: RecentTradeItem[];
+}) {
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-white/[0.06] bg-[#0D0F16]">
+      <table className="w-full text-left font-mono text-xs tabular-nums">
+        <thead>
+          <tr className="border-b border-white/[0.06] text-[11px] text-[#8E95A9]">
+            <th className="px-4 py-2.5 font-sans font-medium">
+              Price ({pair.counter.code})
+            </th>
+            <th className="px-4 py-2.5 text-right font-sans font-medium">
+              Size ({pair.base.code})
+            </th>
+            <th className="px-4 py-2.5 text-right font-sans font-medium">
+              Total ({pair.counter.code})
+            </th>
+            <th className="px-4 py-2.5 text-right font-sans font-medium">
+              Time
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-white/[0.05]">
+          {trades.map((trade) => (
+            <tr key={trade.id}>
+              <td
+                className={`px-4 py-2.5 font-medium ${
+                  trade.side === "buy" ? "text-[#34D399]" : "text-red-400"
+                }`}
+              >
+                {trade.price.toFixed(4)}
+              </td>
+              <td className="px-4 py-2.5 text-right text-[#F8FAFC]">
+                {formatStellarAmount(trade.amountBase.toFixed(2))}
+              </td>
+              <td className="px-4 py-2.5 text-right text-[#8E95A9]">
+                {formatStellarAmount(trade.totalCounter.toFixed(2))}
+              </td>
+              <td className="px-4 py-2.5 text-right text-[#6B7280]">
+                {new Date(trade.timestamp).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  second: "2-digit",
+                })}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 export function OpenOffersAndTrades({
   pair,
   openOffers,
   recentTrades,
+  myTrades,
   isLoadingTrades,
   isLoadingOffers,
   onOfferCancelled,
 }: OpenOffersAndTradesProps) {
   const { address, isConnected, refreshBalances } = useWallet();
-  const [tab, setTab] = useState<"offers" | "trades">("offers");
+  const [tab, setTab] = useState<"offers" | "trades" | "my-trades">("offers");
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [cancelSuccess, setCancelSuccess] = useState<{
@@ -80,7 +139,7 @@ export function OpenOffersAndTrades({
 
   return (
     <section className="fintech-card rounded-3xl p-5 sm:p-6">
-      <div className="mb-4 flex items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex rounded-full border border-white/[0.08] bg-[#0D0F16] p-1">
           <button
             type="button"
@@ -103,6 +162,17 @@ export function OpenOffersAndTrades({
             }`}
           >
             Recent trades
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("my-trades")}
+            className={`rounded-full px-3.5 py-1 text-xs font-semibold transition ${
+              tab === "my-trades"
+                ? "bg-[#10B981] text-[#041B11]"
+                : "text-[#8E95A9] hover:text-[#F8FAFC]"
+            }`}
+          >
+            My trades{isConnected && myTrades.length > 0 ? ` (${myTrades.length})` : ""}
           </button>
         </div>
       </div>
@@ -193,62 +263,29 @@ export function OpenOffersAndTrades({
             ))}
           </div>
         )
-      ) : isLoadingTrades && recentTrades.length === 0 ? (
-        <div className="space-y-2">
-          <div className="h-10 w-full animate-pulse rounded-xl bg-white/[0.04]" />
-          <div className="h-10 w-full animate-pulse rounded-xl bg-white/[0.04]" />
-        </div>
-      ) : recentTrades.length === 0 ? (
+      ) : tab === "trades" ? (
+        isLoadingTrades && recentTrades.length === 0 ? (
+          <div className="space-y-2">
+            <div className="h-10 w-full animate-pulse rounded-xl bg-white/[0.04]" />
+            <div className="h-10 w-full animate-pulse rounded-xl bg-white/[0.04]" />
+          </div>
+        ) : recentTrades.length === 0 ? (
+          <div className="rounded-2xl border border-white/[0.06] bg-[#0D0F16] px-4 py-8 text-center text-xs text-[#8E95A9]">
+            No recent trades for {pair.label} yet.
+          </div>
+        ) : (
+          <TradesTable pair={pair} trades={recentTrades} />
+        )
+      ) : !isConnected ? (
         <div className="rounded-2xl border border-white/[0.06] bg-[#0D0F16] px-4 py-8 text-center text-xs text-[#8E95A9]">
-          No recent trades for {pair.label} yet.
+          Connect your wallet to see your filled {pair.label} trades.
+        </div>
+      ) : myTrades.length === 0 ? (
+        <div className="rounded-2xl border border-white/[0.06] bg-[#0D0F16] px-4 py-8 text-center text-xs text-[#8E95A9]">
+          You have no filled trades on {pair.label} yet.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-white/[0.06] bg-[#0D0F16]">
-          <table className="w-full text-left font-mono text-xs tabular-nums">
-            <thead>
-              <tr className="border-b border-white/[0.06] text-[11px] text-[#8E95A9]">
-                <th className="px-4 py-2.5 font-sans font-medium">
-                  Price ({pair.counter.code})
-                </th>
-                <th className="px-4 py-2.5 text-right font-sans font-medium">
-                  Size ({pair.base.code})
-                </th>
-                <th className="px-4 py-2.5 text-right font-sans font-medium">
-                  Total ({pair.counter.code})
-                </th>
-                <th className="px-4 py-2.5 text-right font-sans font-medium">
-                  Time
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/[0.05]">
-              {recentTrades.map((trade) => (
-                <tr key={trade.id}>
-                  <td
-                    className={`px-4 py-2.5 font-medium ${
-                      trade.side === "buy" ? "text-[#34D399]" : "text-red-400"
-                    }`}
-                  >
-                    {trade.price.toFixed(4)}
-                  </td>
-                  <td className="px-4 py-2.5 text-right text-[#F8FAFC]">
-                    {formatStellarAmount(trade.amountBase.toFixed(2))}
-                  </td>
-                  <td className="px-4 py-2.5 text-right text-[#8E95A9]">
-                    {formatStellarAmount(trade.totalCounter.toFixed(2))}
-                  </td>
-                  <td className="px-4 py-2.5 text-right text-[#6B7280]">
-                    {new Date(trade.timestamp).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      second: "2-digit",
-                    })}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <TradesTable pair={pair} trades={myTrades} />
       )}
     </section>
   );

@@ -26,6 +26,9 @@ import {
   fetchPriceHistory,
   fetchRecentTrades,
   fetchUserOpenOffers,
+  fetchUserRecentTrades,
+  streamOrderbook,
+  streamRecentTrades,
 } from "@/lib/trade";
 
 export function TradeWorkspace({ pair }: { pair: MarketPair }) {
@@ -37,12 +40,14 @@ export function TradeWorkspace({ pair }: { pair: MarketPair }) {
   const [recentTrades, setRecentTrades] = useState<RecentTradeItem[]>([]);
   const [chartPoints, setChartPoints] = useState<PricePoint[]>([]);
   const [openOffers, setOpenOffers] = useState<UserOpenOffer[]>([]);
+  const [myTrades, setMyTrades] = useState<RecentTradeItem[]>([]);
   const [assetInfo, setAssetInfo] = useState<AssetVerificationInfo | null>(null);
 
   const [priceInput, setPriceInput] = useState<string>("0.2000");
   const [isLoadingMarket, setIsLoadingMarket] = useState<boolean>(true);
   const [isLoadingOffers, setIsLoadingOffers] = useState<boolean>(false);
   const [isLoadingAssetInfo, setIsLoadingAssetInfo] = useState<boolean>(true);
+  const [isLiveStream, setIsLiveStream] = useState<boolean>(false);
 
   const loadMarket = useCallback(
     async (tf: ChartTimeframe) => {
@@ -63,12 +68,16 @@ export function TradeWorkspace({ pair }: { pair: MarketPair }) {
     [pair]
   );
 
-  const loadUserOffers = useCallback(
+  const loadUserActivity = useCallback(
     async (userAddress: string) => {
       setIsLoadingOffers(true);
       try {
-        const offers = await fetchUserOpenOffers(userAddress, pair);
+        const [offers, userTrades] = await Promise.all([
+          fetchUserOpenOffers(userAddress, pair),
+          fetchUserRecentTrades(userAddress, pair),
+        ]);
         setOpenOffers(offers);
+        setMyTrades(userTrades);
       } finally {
         setIsLoadingOffers(false);
       }
@@ -76,7 +85,7 @@ export function TradeWorkspace({ pair }: { pair: MarketPair }) {
     [pair]
   );
 
-  // Load market data when pair or timeframe changes
+  // Initial load + timeframe refresh
   useEffect(() => {
     let active = true;
     (async () => {
@@ -103,7 +112,60 @@ export function TradeWorkspace({ pair }: { pair: MarketPair }) {
     };
   }, [pair, timeframe]);
 
-  // Load SEP-1 asset verification & issuer flags for base asset
+  // Live Horizon SSE streams for orderbook + incoming trades
+  useEffect(() => {
+    let active = true;
+
+    const closeBookStream = streamOrderbook(
+      pair,
+      (snapshot) => {
+        if (!active) return;
+        setOrderbook(snapshot);
+        setIsLiveStream(true);
+      },
+      () => {
+        if (active) setIsLiveStream(false);
+      }
+    );
+
+    const closeTradesStream = streamRecentTrades(
+      pair,
+      (incoming) => {
+        if (!active) return;
+        setIsLiveStream(true);
+        setRecentTrades((prev) => {
+          if (prev.some((t) => t.id === incoming.id)) return prev;
+          return [incoming, ...prev].slice(0, 25);
+        });
+        setChartPoints((prev) => {
+          const ts = new Date(incoming.timestamp).getTime();
+          return [
+            ...prev,
+            {
+              timestamp: ts,
+              open: incoming.price,
+              high: incoming.price,
+              low: incoming.price,
+              close: incoming.price,
+              price: incoming.price,
+              volumeBase: incoming.amountBase,
+            },
+          ];
+        });
+      },
+      () => {
+        if (active) setIsLiveStream(false);
+      }
+    );
+
+    return () => {
+      active = false;
+      closeBookStream();
+      closeTradesStream();
+    };
+  }, [pair]);
+
+  // SEP-1 asset verification & issuer flags
   useEffect(() => {
     let active = true;
     fetchAssetVerification(pair.base)
@@ -118,13 +180,18 @@ export function TradeWorkspace({ pair }: { pair: MarketPair }) {
     };
   }, [pair.base]);
 
-  // Load user's open offers for this pair
+  // Connected user's open offers + filled trades
   useEffect(() => {
     if (!address) return;
     let active = true;
-    fetchUserOpenOffers(address, pair)
-      .then((offers) => {
-        if (active) setOpenOffers(offers);
+    Promise.all([
+      fetchUserOpenOffers(address, pair),
+      fetchUserRecentTrades(address, pair),
+    ])
+      .then(([offers, userTrades]) => {
+        if (!active) return;
+        setOpenOffers(offers);
+        setMyTrades(userTrades);
       })
       .catch(() => {
         // ignore transient errors
@@ -137,7 +204,7 @@ export function TradeWorkspace({ pair }: { pair: MarketPair }) {
   const handleRefreshAll = async () => {
     await Promise.all([
       loadMarket(timeframe),
-      address ? loadUserOffers(address) : Promise.resolve(),
+      address ? loadUserActivity(address) : Promise.resolve(),
     ]);
   };
 
@@ -145,7 +212,7 @@ export function TradeWorkspace({ pair }: { pair: MarketPair }) {
 
   return (
     <div className="space-y-5">
-      {/* Pair header + Switcher + SEP-1 Verification */}
+      {/* Pair header + Switcher + Live stream badge + SEP-1 Verification */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -182,6 +249,16 @@ export function TradeWorkspace({ pair }: { pair: MarketPair }) {
                       <option value={pair.slug}>{pair.label} (Custom)</option>
                     )}
                   </select>
+
+                  {isLiveStream && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#10B981]/12 px-2.5 py-0.5 text-[11px] font-medium text-[#34D399]">
+                      <span className="relative flex h-1.5 w-1.5">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#10B981] opacity-75" />
+                        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+                      </span>
+                      Live
+                    </span>
+                  )}
                 </div>
                 <p className="mt-0.5 text-xs text-[#8E95A9]">
                   {pair.base.name}
@@ -222,6 +299,7 @@ export function TradeWorkspace({ pair }: { pair: MarketPair }) {
             pair={pair}
             openOffers={address ? openOffers : []}
             recentTrades={recentTrades}
+            myTrades={address ? myTrades : []}
             isLoadingTrades={isLoadingMarket}
             isLoadingOffers={isLoadingOffers}
             onOfferCancelled={handleRefreshAll}

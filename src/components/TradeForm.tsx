@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -20,6 +20,11 @@ import {
 } from "@/lib/stellar";
 import {
   SwapAssetOption,
+  SwapRouteQuote,
+  buildSwapStrictSendXdr,
+  computeMinimumReceived,
+  extractSwapErrorMessage,
+  findStrictSendRoute,
   getAvailableBalanceForAsset,
   hasTrustlineForAsset,
 } from "@/lib/swap";
@@ -34,6 +39,7 @@ interface TradeFormProps {
 }
 
 type OrderStage = "idle" | "building" | "signing" | "submitting";
+const MARKET_SLIPPAGE_PCT = 1;
 
 function toSwapOption(asset: MarketAsset): SwapAssetOption {
   return {
@@ -60,8 +66,9 @@ export function TradeForm({
     refreshBalances,
   } = useWallet();
 
+  const [orderType, setOrderType] = useState<"limit" | "market">("limit");
   const [side, setSide] = useState<"buy" | "sell">("buy");
-  const [amountBase, setAmountBase] = useState<string>("50");
+  const [amountInput, setAmountInput] = useState<string>("50");
   const [stage, setStage] = useState<OrderStage>("idle");
   const [addingCode, setAddingCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -70,8 +77,17 @@ export function TradeForm({
     hash: string;
   } | null>(null);
 
+  // Live market route quote when orderType === "market"
+  const [marketQuote, setMarketQuote] = useState<SwapRouteQuote | null>(null);
+  const [isQuotingMarket, setIsQuotingMarket] = useState<boolean>(false);
+  const [marketQuoteChecked, setMarketQuoteChecked] = useState<boolean>(false);
+
   const baseOpt = useMemo(() => toSwapOption(pair.base), [pair.base]);
   const counterOpt = useMemo(() => toSwapOption(pair.counter), [pair.counter]);
+
+  // For market orders: Buy spends counter -> receives base; Sell spends base -> receives counter
+  const marketSendOpt = side === "buy" ? counterOpt : baseOpt;
+  const marketReceiveOpt = side === "buy" ? baseOpt : counterOpt;
 
   const availableBase = useMemo(
     () => getAvailableBalanceForAsset(snapshot, baseOpt),
@@ -91,25 +107,81 @@ export function TradeForm({
   }, [isConnected, snapshot, baseOpt, counterOpt, pair.base, pair.counter]);
 
   const numericPrice = Number(price);
-  const numericAmount = Number(amountBase);
-  const validInputs =
+  const numericAmount = Number(amountInput);
+
+  const validLimitInputs =
     Number.isFinite(numericPrice) &&
     numericPrice > 0 &&
     Number.isFinite(numericAmount) &&
     numericAmount > 0;
 
-  const totalCounter = validInputs ? numericPrice * numericAmount : 0;
+  const validMarketInput = Number.isFinite(numericAmount) && numericAmount > 0;
+
+  // Debounced Horizon route quote in Market mode
+  useEffect(() => {
+    if (orderType !== "market" || !validMarketInput) return;
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setIsQuotingMarket(true);
+      try {
+        const res = await findStrictSendRoute({
+          sourceAsset: marketSendOpt,
+          sourceAmount: amountInput,
+          destAsset: marketReceiveOpt,
+        });
+        if (!cancelled) {
+          setMarketQuote(res);
+          setMarketQuoteChecked(true);
+        }
+      } catch {
+        if (!cancelled) {
+          setMarketQuote(null);
+          setMarketQuoteChecked(true);
+        }
+      } finally {
+        if (!cancelled) setIsQuotingMarket(false);
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [orderType, validMarketInput, amountInput, marketSendOpt, marketReceiveOpt]);
+
+  const activeMarketQuote =
+    orderType === "market" && validMarketInput ? marketQuote : null;
+
+  const marketMinReceived = useMemo(() => {
+    if (!activeMarketQuote) return null;
+    return computeMinimumReceived(
+      activeMarketQuote.destinationAmount,
+      MARKET_SLIPPAGE_PCT
+    );
+  }, [activeMarketQuote]);
+
+  const totalCounter = validLimitInputs ? numericPrice * numericAmount : 0;
 
   const isLowBalance = useMemo(() => {
-    if (!isConnected || !snapshot?.isFunded || !validInputs) return false;
-    if (side === "buy") {
-      return availableCounter === null || totalCounter > availableCounter;
+    if (!isConnected || !snapshot?.isFunded) return false;
+    if (orderType === "limit") {
+      if (!validLimitInputs) return false;
+      if (side === "buy") {
+        return availableCounter === null || totalCounter > availableCounter;
+      }
+      return availableBase === null || numericAmount > availableBase;
+    } else {
+      if (!validMarketInput) return false;
+      const spendAvail = side === "buy" ? availableCounter : availableBase;
+      return spendAvail === null || numericAmount > spendAvail;
     }
-    return availableBase === null || numericAmount > availableBase;
   }, [
     isConnected,
     snapshot,
-    validInputs,
+    orderType,
+    validLimitInputs,
+    validMarketInput,
     side,
     availableCounter,
     availableBase,
@@ -118,17 +190,27 @@ export function TradeForm({
   ]);
 
   const handlePercent = (pct: number) => {
+    if (orderType === "market") {
+      const avail = side === "buy" ? availableCounter : availableBase;
+      const isNativeSpend =
+        side === "buy" ? pair.counter.isNative : pair.base.isNative;
+      if (!avail || avail <= 0) return;
+      const safe = Math.max(0, avail - (isNativeSpend ? 0.05 : 0)) * pct;
+      setAmountInput(safe > 0 ? safe.toFixed(4).replace(/\.?0+$/, "") : "");
+      return;
+    }
+
     if (!Number.isFinite(numericPrice) || numericPrice <= 0) return;
     if (side === "buy") {
       if (!availableCounter || availableCounter <= 0) return;
       const reserveBuffer = pair.counter.isNative ? 0.6 : 0;
       const budget = Math.max(0, availableCounter - reserveBuffer) * pct;
       const qty = budget / numericPrice;
-      setAmountBase(qty > 0 ? qty.toFixed(2).replace(/\.?0+$/, "") : "");
+      setAmountInput(qty > 0 ? qty.toFixed(2).replace(/\.?0+$/, "") : "");
     } else {
       if (!availableBase || availableBase <= 0) return;
       const qty = availableBase * pct;
-      setAmountBase(qty > 0 ? qty.toFixed(2).replace(/\.?0+$/, "") : "");
+      setAmountInput(qty > 0 ? qty.toFixed(2).replace(/\.?0+$/, "") : "");
     }
   };
 
@@ -159,20 +241,35 @@ export function TradeForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!address || !validInputs) return;
+    if (!address) return;
 
     setError(null);
     setSuccess(null);
 
     try {
       setStage("building");
-      const unsignedXdr = await buildLimitOfferXdr({
-        accountAddress: address,
-        pair,
-        side,
-        price,
-        amountBase,
-      });
+      let unsignedXdr: string;
+
+      if (orderType === "limit") {
+        if (!validLimitInputs) return;
+        unsignedXdr = await buildLimitOfferXdr({
+          accountAddress: address,
+          pair,
+          side,
+          price,
+          amountBase: amountInput,
+        });
+      } else {
+        if (!activeMarketQuote || !marketMinReceived) return;
+        unsignedXdr = await buildSwapStrictSendXdr({
+          accountAddress: address,
+          sourceAsset: marketSendOpt,
+          sendAmount: amountInput,
+          destAsset: marketReceiveOpt,
+          destMin: marketMinReceived,
+          path: activeMarketQuote.path,
+        });
+      }
 
       setStage("signing");
       let signedXdr: string;
@@ -185,37 +282,106 @@ export function TradeForm({
       setStage("submitting");
       const result = await submitSignedXdr(signedXdr);
       await Promise.all([refreshBalances(), onOrderSubmitted()]);
-      setSuccess({
-        text: `Limit ${side} placed: ${formatStellarAmount(amountBase)} ${pair.base.code} at ${numericPrice.toFixed(4)} ${pair.counter.code}`,
-        hash: result.hash,
-      });
+
+      if (orderType === "limit") {
+        setSuccess({
+          text: `Limit ${side} placed: ${formatStellarAmount(amountInput)} ${pair.base.code} at ${numericPrice.toFixed(4)} ${pair.counter.code}`,
+          hash: result.hash,
+        });
+      } else if (activeMarketQuote) {
+        setSuccess({
+          text: `Market ${side} filled: ${formatStellarAmount(amountInput)} ${marketSendOpt.code} → ${formatStellarAmount(activeMarketQuote.destinationAmount)} ${marketReceiveOpt.code}`,
+          hash: result.hash,
+        });
+      }
     } catch (err) {
-      setError(extractTradeErrorMessage(err));
+      setError(
+        orderType === "market"
+          ? extractSwapErrorMessage(err)
+          : extractTradeErrorMessage(err)
+      );
     } finally {
       setStage("idle");
     }
   };
 
   const isBusy = stage !== "idle" || addingCode !== null;
+  const noMarketRoute =
+    orderType === "market" &&
+    validMarketInput &&
+    !isQuotingMarket &&
+    marketQuoteChecked &&
+    !activeMarketQuote;
+
   const canSubmit =
     isConnected &&
     Boolean(snapshot?.isFunded) &&
-    validInputs &&
     missingTrustAssets.length === 0 &&
     !isLowBalance &&
-    !isBusy;
+    !isBusy &&
+    (orderType === "limit"
+      ? validLimitInputs
+      : validMarketInput && Boolean(activeMarketQuote) && !isQuotingMarket);
 
   const loadingText =
     stage === "building"
-      ? "Preparing limit offer..."
+      ? orderType === "limit"
+        ? "Preparing limit offer..."
+        : "Preparing market order..."
       : stage === "signing"
-        ? "Approve offer in your wallet..."
+        ? "Approve in your wallet..."
         : stage === "submitting"
-          ? "Submitting offer to Testnet..."
+          ? "Confirming on Testnet..."
           : "";
+
+  const spendLabel =
+    orderType === "market"
+      ? side === "buy"
+        ? `Spend (${pair.counter.code})`
+        : `Sell (${pair.base.code})`
+      : "Amount";
+  const spendUnit =
+    orderType === "market"
+      ? side === "buy"
+        ? pair.counter.code
+        : pair.base.code
+      : pair.base.code;
 
   return (
     <section className="fintech-card rounded-3xl p-5">
+      {/* Limit / Market mode switch */}
+      <div className="mb-3 flex items-center justify-between">
+        <div className="inline-flex rounded-full border border-white/[0.08] bg-[#0D0F16] p-0.5">
+          {(["limit", "market"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => {
+                setOrderType(mode);
+                setError(null);
+                setSuccess(null);
+                setMarketQuote(null);
+                setMarketQuoteChecked(false);
+              }}
+              className={`rounded-full px-3 py-1 text-xs font-semibold capitalize transition ${
+                orderType === mode
+                  ? "bg-white/[0.12] text-[#F8FAFC]"
+                  : "text-[#8E95A9] hover:text-[#F8FAFC]"
+              }`}
+            >
+              {mode}
+            </button>
+          ))}
+        </div>
+
+        {orderType === "market" && (
+          <span className="text-[11px] text-[#8E95A9]">
+            {MARKET_SLIPPAGE_PCT}% max slippage
+          </span>
+        )}
+      </div>
+
+      {/* Buy / Sell tabs */}
       <div className="mb-4 grid grid-cols-2 gap-1 rounded-2xl bg-[#0D0F16] p-1">
         <button
           type="button"
@@ -223,6 +389,8 @@ export function TradeForm({
             setSide("buy");
             setError(null);
             setSuccess(null);
+            setMarketQuote(null);
+            setMarketQuoteChecked(false);
           }}
           className={`rounded-xl py-2 text-xs font-semibold transition ${
             side === "buy"
@@ -238,6 +406,8 @@ export function TradeForm({
             setSide("sell");
             setError(null);
             setSuccess(null);
+            setMarketQuote(null);
+            setMarketQuoteChecked(false);
           }}
           className={`rounded-xl py-2 text-xs font-semibold transition ${
             side === "sell"
@@ -250,28 +420,30 @@ export function TradeForm({
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-3.5">
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-xs text-[#8E95A9]">
-            <label htmlFor="limit-price">Limit price</label>
-            <span>
-              {pair.counter.code} per {pair.base.code}
-            </span>
+        {orderType === "limit" && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs text-[#8E95A9]">
+              <label htmlFor="limit-price">Limit price</label>
+              <span>
+                {pair.counter.code} per {pair.base.code}
+              </span>
+            </div>
+            <input
+              id="limit-price"
+              type="text"
+              inputMode="decimal"
+              value={price}
+              onChange={(e) => onPriceChange(e.target.value)}
+              placeholder="0.2000"
+              required
+              className="w-full rounded-2xl border border-white/[0.1] bg-[#1A1D28] px-4 py-2.5 font-mono text-sm font-semibold text-[#F8FAFC] placeholder:text-[#555B6E] focus:border-[#10B981] focus:outline-none tabular-nums"
+            />
           </div>
-          <input
-            id="limit-price"
-            type="text"
-            inputMode="decimal"
-            value={price}
-            onChange={(e) => onPriceChange(e.target.value)}
-            placeholder="0.2000"
-            required
-            className="w-full rounded-2xl border border-white/[0.1] bg-[#1A1D28] px-4 py-2.5 font-mono text-sm font-semibold text-[#F8FAFC] placeholder:text-[#555B6E] focus:border-[#10B981] focus:outline-none tabular-nums"
-          />
-        </div>
+        )}
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-xs text-[#8E95A9]">
-            <label htmlFor="limit-amount">Amount</label>
+            <label htmlFor="order-amount">{spendLabel}</label>
             {isConnected && snapshot?.isFunded && (
               <span className="tabular-nums">
                 Available:{" "}
@@ -283,17 +455,21 @@ export function TradeForm({
           </div>
           <div className="relative">
             <input
-              id="limit-amount"
+              id="order-amount"
               type="text"
               inputMode="decimal"
-              value={amountBase}
-              onChange={(e) => setAmountBase(e.target.value)}
+              value={amountInput}
+              onChange={(e) => {
+                setAmountInput(e.target.value);
+                setError(null);
+                setSuccess(null);
+              }}
               placeholder="0.00"
               required
               className="w-full rounded-2xl border border-white/[0.1] bg-[#1A1D28] px-4 py-2.5 pr-16 font-mono text-sm font-semibold text-[#F8FAFC] placeholder:text-[#555B6E] focus:border-[#10B981] focus:outline-none tabular-nums"
             />
             <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#8E95A9]">
-              {pair.base.code}
+              {spendUnit}
             </span>
           </div>
 
@@ -313,15 +489,55 @@ export function TradeForm({
           )}
         </div>
 
-        <div className="flex items-center justify-between rounded-2xl border border-white/[0.07] bg-[#0D0F16] px-4 py-3 text-xs">
-          <span className="text-[#8E95A9]">Total</span>
-          <span className="font-mono font-semibold text-[#F8FAFC] tabular-nums">
-            {totalCounter > 0
-              ? formatStellarAmount(totalCounter.toFixed(4))
-              : "0.00"}{" "}
-            {pair.counter.code}
-          </span>
-        </div>
+        {/* Summary box */}
+        {orderType === "limit" ? (
+          <div className="flex items-center justify-between rounded-2xl border border-white/[0.07] bg-[#0D0F16] px-4 py-3 text-xs">
+            <span className="text-[#8E95A9]">Total</span>
+            <span className="font-mono font-semibold text-[#F8FAFC] tabular-nums">
+              {totalCounter > 0
+                ? formatStellarAmount(totalCounter.toFixed(4))
+                : "0.00"}{" "}
+              {pair.counter.code}
+            </span>
+          </div>
+        ) : (
+          <div className="space-y-1.5 rounded-2xl border border-white/[0.07] bg-[#0D0F16] px-4 py-3 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[#8E95A9]">Estimated receive</span>
+              <span className="font-mono font-semibold text-[#F8FAFC] tabular-nums">
+                {isQuotingMarket ? (
+                  <span className="inline-flex items-center gap-1 text-[#8E95A9]">
+                    <Loader2 className="h-3 w-3 animate-spin text-[#10B981]" />
+                    Quoting...
+                  </span>
+                ) : activeMarketQuote ? (
+                  `${formatStellarAmount(activeMarketQuote.destinationAmount)} ${marketReceiveOpt.code}`
+                ) : (
+                  "—"
+                )}
+              </span>
+            </div>
+            {marketMinReceived && (
+              <div className="flex items-center justify-between text-[11px] text-[#8E95A9]">
+                <span>Min received</span>
+                <span className="font-mono tabular-nums">
+                  {formatStellarAmount(marketMinReceived)}{" "}
+                  {marketReceiveOpt.code}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {noMarketRoute && (
+          <div className="flex items-start gap-2 rounded-2xl border border-white/[0.08] bg-[#1A1D28] px-3.5 py-2.5 text-xs text-[#CBD5E1]">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#8E95A9]" />
+            <span>
+              No instant market liquidity for this size. Switch to Limit to
+              place a resting offer.
+            </span>
+          </div>
+        )}
 
         {missingTrustAssets.map((asset) => (
           <div
@@ -350,7 +566,7 @@ export function TradeForm({
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
             <span>
               Not enough {side === "buy" ? pair.counter.code : pair.base.code}{" "}
-              balance for this offer.
+              balance for this order.
             </span>
           </div>
         )}
@@ -408,7 +624,13 @@ export function TradeForm({
             }`}
           >
             {stage !== "idle" && <Loader2 className="h-4 w-4 animate-spin" />}
-            {side === "buy" ? "Place buy offer" : "Place sell offer"}
+            {orderType === "limit"
+              ? side === "buy"
+                ? "Place buy offer"
+                : "Place sell offer"
+              : side === "buy"
+                ? `Market buy ${pair.base.code}`
+                : `Market sell ${pair.base.code}`}
           </button>
         )}
       </form>

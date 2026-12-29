@@ -1,6 +1,7 @@
 import {
   Asset,
   BASE_FEE,
+  Horizon,
   Networks,
   Operation,
   TransactionBuilder,
@@ -39,13 +40,15 @@ export interface RecentTradeItem {
   side: "buy" | "sell";
 }
 
-export type ChartTimeframe = "5m" | "15m" | "1H";
+export type ChartTimeframe = "5m" | "15m" | "1H" | "1D";
 
 export interface PricePoint {
   timestamp: number;
-  price: number;
+  open: number;
   high: number;
   low: number;
+  close: number;
+  price: number;
   volumeBase: number;
 }
 
@@ -72,21 +75,16 @@ function toAssetFromRecord(raw: {
 }
 
 function matchesMarketAsset(
-  raw: { asset_type: string; asset_code?: string; asset_issuer?: string },
+  raw: { asset_type?: string; asset_code?: string; asset_issuer?: string },
   target: MarketAsset
 ): boolean {
   if (target.isNative) return raw.asset_type === "native";
   return raw.asset_code === target.code && raw.asset_issuer === target.issuer;
 }
 
-export async function fetchOrderbook(
-  pair: MarketPair = DEFAULT_MARKET_PAIR
-): Promise<OrderbookSnapshot> {
-  const server = getHorizonServer();
-  const base = marketAssetToSdk(pair.base);
-  const counter = marketAssetToSdk(pair.counter);
-  const book = await server.orderbook(base, counter).limit(10).call();
-
+function normalizeOrderbookRecord(
+  book: Horizon.ServerApi.OrderbookRecord
+): OrderbookSnapshot {
   const rawAsks = book.asks.slice(0, 8).map((a) => {
     const price = Number(a.price);
     const amountBase = Number(a.amount);
@@ -128,7 +126,9 @@ export async function fetchOrderbook(
       ? (bestAsk + bestBid) / 2
       : bestAsk ?? bestBid;
   const spreadCounter =
-    bestAsk !== null && bestBid !== null ? Math.max(0, bestAsk - bestBid) : null;
+    bestAsk !== null && bestBid !== null
+      ? Math.max(0, bestAsk - bestBid)
+      : null;
   const spreadPercent =
     spreadCounter !== null && midPrice && midPrice > 0
       ? (spreadCounter / midPrice) * 100
@@ -145,6 +145,57 @@ export async function fetchOrderbook(
   };
 }
 
+function normalizeTradeRecord(
+  t: Horizon.ServerApi.TradeRecord
+): RecentTradeItem {
+  const price =
+    t.price && t.price.d ? Number(t.price.n) / Number(t.price.d) : 0;
+  const amountBase = Number(t.base_amount) || 0;
+  const totalCounter = Number(t.counter_amount) || 0;
+  return {
+    id: t.id,
+    timestamp: t.ledger_close_time,
+    price,
+    amountBase,
+    totalCounter,
+    side: t.base_is_seller ? "buy" : "sell",
+  };
+}
+
+export async function fetchOrderbook(
+  pair: MarketPair = DEFAULT_MARKET_PAIR
+): Promise<OrderbookSnapshot> {
+  const server = getHorizonServer();
+  const base = marketAssetToSdk(pair.base);
+  const counter = marketAssetToSdk(pair.counter);
+  const book = await server.orderbook(base, counter).limit(10).call();
+  return normalizeOrderbookRecord(book);
+}
+
+/**
+ * Opens a live Horizon SSE stream for orderbook updates. Returns an unsubscribe callback.
+ */
+export function streamOrderbook(
+  pair: MarketPair,
+  onUpdate: (snapshot: OrderbookSnapshot) => void,
+  onError?: () => void
+): () => void {
+  const server = getHorizonServer();
+  const base = marketAssetToSdk(pair.base);
+  const counter = marketAssetToSdk(pair.counter);
+  return server
+    .orderbook(base, counter)
+    .limit(10)
+    .stream({
+      onmessage: (record) => {
+        onUpdate(normalizeOrderbookRecord(record));
+      },
+      onerror: () => {
+        onError?.();
+      },
+    });
+}
+
 export async function fetchRecentTrades(
   pair: MarketPair = DEFAULT_MARKET_PAIR
 ): Promise<RecentTradeItem[]> {
@@ -155,23 +206,121 @@ export async function fetchRecentTrades(
     .trades()
     .forAssetPair(base, counter)
     .order("desc")
-    .limit(20)
+    .limit(25)
     .call();
 
-  return page.records.map((t) => {
-    const price =
-      t.price && t.price.d ? Number(t.price.n) / Number(t.price.d) : 0;
-    const amountBase = Number(t.base_amount) || 0;
-    const totalCounter = Number(t.counter_amount) || 0;
-    return {
-      id: t.id,
-      timestamp: t.ledger_close_time,
-      price,
-      amountBase,
-      totalCounter,
-      side: t.base_is_seller ? "buy" : "sell",
+  return page.records.map(normalizeTradeRecord);
+}
+
+/**
+ * Opens a live Horizon SSE stream for new trades on this pair. Returns an unsubscribe callback.
+ */
+export function streamRecentTrades(
+  pair: MarketPair,
+  onTrade: (trade: RecentTradeItem) => void,
+  onError?: () => void
+): () => void {
+  const server = getHorizonServer();
+  const base = marketAssetToSdk(pair.base);
+  const counter = marketAssetToSdk(pair.counter);
+  return server
+    .trades()
+    .forAssetPair(base, counter)
+    .cursor("now")
+    .stream({
+      onmessage: (record) => {
+        onTrade(normalizeTradeRecord(record));
+      },
+      onerror: () => {
+        onError?.();
+      },
+    });
+}
+
+/**
+ * Fetches the connected account's recent filled trades filtered to the given pair.
+ */
+export async function fetchUserRecentTrades(
+  accountAddress: string,
+  pair: MarketPair = DEFAULT_MARKET_PAIR
+): Promise<RecentTradeItem[]> {
+  const server = getHorizonServer();
+  const page = await server
+    .trades()
+    .forAccount(accountAddress)
+    .order("desc")
+    .limit(40)
+    .call();
+
+  const result: RecentTradeItem[] = [];
+  for (const t of page.records) {
+    const baseRec = {
+      asset_type: t.base_asset_type,
+      asset_code: t.base_asset_code,
+      asset_issuer: t.base_asset_issuer,
     };
-  });
+    const counterRec = {
+      asset_type: t.counter_asset_type,
+      asset_code: t.counter_asset_code,
+      asset_issuer: t.counter_asset_issuer,
+    };
+
+    const directMatch =
+      matchesMarketAsset(baseRec, pair.base) &&
+      matchesMarketAsset(counterRec, pair.counter);
+    const inverseMatch =
+      matchesMarketAsset(baseRec, pair.counter) &&
+      matchesMarketAsset(counterRec, pair.base);
+
+    if (directMatch) {
+      const price =
+        t.price && t.price.d ? Number(t.price.n) / Number(t.price.d) : 0;
+      const isBaseAccount =
+        "base_account" in t && t.base_account === accountAddress;
+      // If user was base_account and base_is_seller, user sold base; else bought base
+      const side: "buy" | "sell" = isBaseAccount
+        ? t.base_is_seller
+          ? "sell"
+          : "buy"
+        : t.base_is_seller
+          ? "buy"
+          : "sell";
+
+      result.push({
+        id: t.id,
+        timestamp: t.ledger_close_time,
+        price,
+        amountBase: Number(t.base_amount) || 0,
+        totalCounter: Number(t.counter_amount) || 0,
+        side,
+      });
+    } else if (inverseMatch) {
+      const rawPrice =
+        t.price && t.price.d ? Number(t.price.n) / Number(t.price.d) : 0;
+      const price = rawPrice > 0 ? 1 / rawPrice : 0;
+      const isBaseAccount =
+        "base_account" in t && t.base_account === accountAddress;
+      // Here Horizon's base is our counter; if user sold counter, user bought our base
+      const side: "buy" | "sell" = isBaseAccount
+        ? t.base_is_seller
+          ? "buy"
+          : "sell"
+        : t.base_is_seller
+          ? "sell"
+          : "buy";
+
+      result.push({
+        id: t.id,
+        timestamp: t.ledger_close_time,
+        price,
+        amountBase: Number(t.counter_amount) || 0,
+        totalCounter: Number(t.base_amount) || 0,
+        side,
+      });
+    }
+  }
+
+  return result;
 }
 
 export async function fetchPriceHistory(
@@ -184,10 +333,14 @@ export async function fetchPriceHistory(
   const counter = marketAssetToSdk(pair.counter);
 
   const now = Date.now();
-  const config: Record<ChartTimeframe, { resolution: number; lookbackMs: number }> = {
+  const config: Record<
+    ChartTimeframe,
+    { resolution: number; lookbackMs: number }
+  > = {
     "5m": { resolution: 300_000, lookbackMs: 24 * 60 * 60 * 1000 },
     "15m": { resolution: 900_000, lookbackMs: 48 * 60 * 60 * 1000 },
     "1H": { resolution: 3_600_000, lookbackMs: 7 * 24 * 60 * 60 * 1000 },
+    "1D": { resolution: 86_400_000, lookbackMs: 30 * 24 * 60 * 60 * 1000 },
   };
   const { resolution, lookbackMs } = config[timeframe];
   const startTime = now - lookbackMs;
@@ -196,14 +349,16 @@ export async function fetchPriceHistory(
     const page = await server
       .tradeAggregation(base, counter, startTime, now, resolution, 0)
       .order("asc")
-      .limit(100)
+      .limit(120)
       .call();
 
     const candles: PricePoint[] = page.records.map((r) => ({
       timestamp: Number(r.timestamp),
-      price: Number(r.close),
+      open: Number(r.open),
       high: Number(r.high),
       low: Number(r.low),
+      close: Number(r.close),
+      price: Number(r.close),
       volumeBase: Number(r.base_volume),
     }));
 
@@ -217,9 +372,11 @@ export async function fetchPriceHistory(
   if (fallbackTrades.length > 0) {
     return [...fallbackTrades].reverse().map((t) => ({
       timestamp: new Date(t.timestamp).getTime(),
-      price: t.price,
+      open: t.price,
       high: t.price,
       low: t.price,
+      close: t.price,
+      price: t.price,
       volumeBase: t.amountBase,
     }));
   }
