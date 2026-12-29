@@ -35,7 +35,27 @@ import {
   validateChainAddress,
 } from "@/lib/cctp";
 import { formatShortAddress, formatStellarAmount } from "@/lib/stellar";
+import {
+  buildDepositForBurnXdr,
+  buildUsdcApproveXdr,
+  submitSorobanXdr,
+} from "@/lib/cctp-soroban";
+import { getExplorerUrl } from "@/lib/network";
 import { USDC_TESTNET_OPTION, getAvailableBalanceForAsset } from "@/lib/swap";
+import { parseKitError, signTxWithWalletKit } from "@/lib/wallet-kit";
+
+interface ActiveBridgeProgress {
+  stage: "approving" | "burning" | "attesting" | "ready" | "error";
+  fromChainId: BridgeChainId;
+  toChainId: BridgeChainId;
+  amount: string;
+  recipient: string;
+  burnTxHash?: string;
+  attestation?: string;
+  message?: string;
+  pollCount: number;
+  error?: string;
+}
 
 function ChainIcon({ chainId }: { chainId: BridgeChainId }) {
   const styles: Record<BridgeChainId, { bg: string; label: string }> = {
@@ -71,8 +91,15 @@ function ChainIcon({ chainId }: { chainId: BridgeChainId }) {
 }
 
 export function BridgeCard() {
-  const { address, isConnected, isConnecting, network, snapshot, connect } =
-    useWallet();
+  const {
+    address,
+    isConnected,
+    isConnecting,
+    network,
+    snapshot,
+    connect,
+    refreshBalances,
+  } = useWallet();
   const { toast } = useToast();
 
   const [tab, setTab] = useState<"bridge" | "claim">("bridge");
@@ -93,6 +120,9 @@ export function BridgeCard() {
   const [recentTransfers, setRecentTransfers] = useState<
     RecentBridgeTransfer[]
   >([]);
+  const [activeBridge, setActiveBridge] = useState<ActiveBridgeProgress | null>(
+    null
+  );
   const [bridgeNotice, setBridgeNotice] = useState<string | null>(null);
 
   // Claim / Attestation tab state
@@ -236,6 +266,90 @@ export function BridgeCard() {
     }
   };
 
+  // Auto-poll Circle Iris V2 while activeBridge is in the "attesting" stage
+  const activeStage = activeBridge?.stage;
+  const activeBurnTxHash = activeBridge?.burnTxHash;
+  const activeFromChainId = activeBridge?.fromChainId;
+  const activeToChainId = activeBridge?.toChainId;
+  const activeAmount = activeBridge?.amount;
+  const activeRecipient = activeBridge?.recipient;
+
+  useEffect(() => {
+    if (
+      activeStage !== "attesting" ||
+      !activeBurnTxHash ||
+      !activeFromChainId ||
+      !activeToChainId
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    const burnHash = activeBurnTxHash;
+    const src = getBridgeChain(activeFromChainId);
+
+    const pollOnce = async () => {
+      try {
+        const res = await fetch(
+          `/api/cctp/attestation?sourceDomain=${src.cctpDomain}&txHash=${encodeURIComponent(burnHash)}&network=${network}`
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as CctpAttestationResult;
+        if (cancelled) return;
+
+        if (data.status === "complete" && data.attestation) {
+          setActiveBridge((prev) =>
+            prev && prev.burnTxHash === burnHash
+              ? {
+                  ...prev,
+                  stage: "ready",
+                  attestation: data.attestation,
+                  message: data.message,
+                }
+              : prev
+          );
+          setRecentTransfers(
+            saveRecentBridgeTransfer({
+              network,
+              fromChainId: activeFromChainId,
+              toChainId: activeToChainId,
+              amount: activeAmount ?? "USDC",
+              recipient: activeRecipient ?? "",
+              txHash: burnHash,
+              status: "complete",
+            })
+          );
+          toast("Circle Iris attestation ready to mint!", "success");
+        } else {
+          setActiveBridge((prev) =>
+            prev && prev.burnTxHash === burnHash
+              ? { ...prev, pollCount: prev.pollCount + 1 }
+              : prev
+          );
+        }
+      } catch {
+        // retry on next interval
+      }
+    };
+
+    const timer = window.setInterval(pollOnce, 4000);
+    pollOnce();
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [
+    activeStage,
+    activeBurnTxHash,
+    activeFromChainId,
+    activeToChainId,
+    activeAmount,
+    activeRecipient,
+    network,
+    toast,
+  ]);
+
   const handleBridgeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBridgeNotice(null);
@@ -248,9 +362,130 @@ export function BridgeCard() {
       await handleConnectEvm();
       return;
     }
+    if (!validAmount) {
+      toast("Enter a valid USDC amount", "error");
+      return;
+    }
+    if (!recipientValid) {
+      toast(`Enter a valid ${toChain.name} destination address`, "error");
+      return;
+    }
+
+    // Direct Soroban CCTP execution: Stellar Testnet -> Base / Solana / Ethereum / Arbitrum
+    if (fromChain.id === "stellar" && address) {
+      if (network !== "testnet") {
+        setBridgeNotice(
+          "Switch to Testnet in the top bar to run live Soroban CCTP burns. Mainnet CCTP execution will be enabled once audited."
+        );
+        return;
+      }
+
+      if (
+        stellarUsdcBalance !== null &&
+        Number(amount) > stellarUsdcBalance
+      ) {
+        setActiveBridge({
+          stage: "error",
+          fromChainId,
+          toChainId,
+          amount,
+          recipient: recipient.trim(),
+          pollCount: 0,
+          error: `Insufficient Testnet USDC balance (${formatStellarAmount(stellarUsdcBalance.toFixed(2))} USDC available). Get free Testnet USDC from Circle Faucet or swap XLM → USDC first.`,
+        });
+        return;
+      }
+
+      const trimmedRecipient = recipient.trim();
+      setActiveBridge({
+        stage: "approving",
+        fromChainId,
+        toChainId,
+        amount,
+        recipient: trimmedRecipient,
+        pollCount: 0,
+      });
+
+      try {
+        // Step 1: Approve TokenMessengerMinter on USDC SAC
+        const approveXdr = await buildUsdcApproveXdr({
+          caller: address,
+          amountUsdc: amount,
+          network,
+        });
+        let signedApproveXdr: string;
+        try {
+          signedApproveXdr = await signTxWithWalletKit(approveXdr, address);
+        } catch (kitErr) {
+          throw new Error(await parseKitError(kitErr));
+        }
+        await submitSorobanXdr(signedApproveXdr, network);
+
+        // Step 2: Invoke deposit_for_burn on Circle's TokenMessengerMinter
+        setActiveBridge((prev) =>
+          prev ? { ...prev, stage: "burning" } : null
+        );
+        const burnXdr = await buildDepositForBurnXdr({
+          caller: address,
+          amountUsdc: amount,
+          destinationChain: toChain,
+          recipientAddress: trimmedRecipient,
+          network,
+        });
+        let signedBurnXdr: string;
+        try {
+          signedBurnXdr = await signTxWithWalletKit(burnXdr, address);
+        } catch (kitErr) {
+          throw new Error(await parseKitError(kitErr));
+        }
+        const { hash: burnTxHash } = await submitSorobanXdr(
+          signedBurnXdr,
+          network
+        );
+
+        // Save transfer immediately & begin auto-polling Circle Iris V2
+        setRecentTransfers(
+          saveRecentBridgeTransfer({
+            network,
+            fromChainId,
+            toChainId,
+            amount,
+            recipient: trimmedRecipient,
+            txHash: burnTxHash,
+            status: "pending",
+          })
+        );
+        setActiveBridge({
+          stage: "attesting",
+          fromChainId,
+          toChainId,
+          amount,
+          recipient: trimmedRecipient,
+          burnTxHash,
+          pollCount: 0,
+        });
+        toast("USDC burned on Stellar — waiting for Circle Iris", "success");
+        void refreshBalances();
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Could not complete Soroban CCTP burn.";
+        setActiveBridge({
+          stage: "error",
+          fromChainId,
+          toChainId,
+          amount,
+          recipient: trimmedRecipient,
+          pollCount: 0,
+          error: message,
+        });
+      }
+      return;
+    }
 
     setBridgeNotice(
-      `Ready for Circle CCTP burn (${amount} USDC from ${fromChain.name} Domain ${fromChain.cctpDomain} → ${toChain.name} Domain ${toChain.cctpDomain}). Stellar Soroban TokenMessengerMinter: ${formatShortAddress(STELLAR_CCTP_TESTNET.tokenMessengerMinter, 8, 6)}. Once your burn tx confirms, paste its hash in the Claim tab to fetch Circle's live Iris attestation.`
+      `Ready for Circle CCTP burn (${amount} USDC from ${fromChain.name} Domain ${fromChain.cctpDomain} → ${toChain.name} Domain ${toChain.cctpDomain}). Once your source burn tx confirms, paste its hash in the Claim tab to fetch Circle's live Iris attestation.`
     );
   };
 
@@ -681,6 +916,119 @@ export function BridgeCard() {
               )}
             </div>
 
+            {activeBridge && (
+              <div className="space-y-3 rounded-2xl border border-white/[0.1] bg-[#0D0F16] p-4 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[#F8FAFC]">
+                    {activeBridge.stage === "error"
+                      ? "Bridge paused"
+                      : activeBridge.stage === "ready"
+                        ? "Attestation ready to mint"
+                        : "Live bridge progress"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveBridge(null)}
+                    aria-label="Dismiss bridge tracker"
+                    className="text-[#6B7280] hover:text-[#F8FAFC]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                {activeBridge.stage === "error" ? (
+                  <div className="flex items-start gap-2 text-red-200">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+                    <span className="leading-relaxed">
+                      {activeBridge.error}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {[
+                      {
+                        key: "approve",
+                        label: "1. Approve USDC allowance",
+                        done:
+                          activeBridge.stage === "burning" ||
+                          activeBridge.stage === "attesting" ||
+                          activeBridge.stage === "ready",
+                        active: activeBridge.stage === "approving",
+                      },
+                      {
+                        key: "burn",
+                        label: "2. Burn USDC on Stellar CCTP",
+                        done:
+                          activeBridge.stage === "attesting" ||
+                          activeBridge.stage === "ready",
+                        active: activeBridge.stage === "burning",
+                      },
+                      {
+                        key: "attest",
+                        label:
+                          activeBridge.stage === "attesting"
+                            ? `3. Circle Iris attesting (check #${activeBridge.pollCount + 1})`
+                            : "3. Circle Iris attestation signed",
+                        done: activeBridge.stage === "ready",
+                        active: activeBridge.stage === "attesting",
+                      },
+                    ].map((s) => (
+                      <div key={s.key} className="flex items-center gap-2.5">
+                        {s.done ? (
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#10B981]" />
+                        ) : s.active ? (
+                          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#34D399]" />
+                        ) : (
+                          <span className="h-4 w-4 shrink-0 rounded-full border border-white/15" />
+                        )}
+                        <span
+                          className={
+                            s.done || s.active
+                              ? "font-medium text-[#F8FAFC]"
+                              : "text-[#6B7280]"
+                          }
+                        >
+                          {s.label}
+                        </span>
+                      </div>
+                    ))}
+
+                    {activeBridge.burnTxHash && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5">
+                        <a
+                          href={`${getExplorerUrl(network)}/tx/${activeBridge.burnTxHash}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-mono text-[11px] text-[#34D399] hover:underline"
+                        >
+                          Burn tx{" "}
+                          {formatShortAddress(activeBridge.burnTxHash, 8, 6)}
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+
+                        {activeBridge.stage === "ready" &&
+                          activeBridge.attestation && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await navigator.clipboard.writeText(
+                                  activeBridge.attestation!
+                                );
+                                toast("Signed attestation copied", "success");
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full bg-[#10B981]/15 px-2.5 py-1 text-[11px] font-semibold text-[#34D399] ring-1 ring-[#10B981]/30"
+                            >
+                              <Copy className="h-3 w-3" />
+                              Copy attestation
+                            </button>
+                          )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             {bridgeNotice && (
               <div className="flex items-start gap-2.5 rounded-2xl border border-[#10B981]/25 bg-[#10B981]/10 px-4 py-3 text-xs leading-relaxed text-[#A7F3D0]">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#10B981]" />
@@ -692,6 +1040,8 @@ export function BridgeCard() {
             <button
               type="submit"
               disabled={
+                activeBridge?.stage === "approving" ||
+                activeBridge?.stage === "burning" ||
                 (fromChain.id === "stellar" && isConnecting) ||
                 (fromChain.id === "stellar" &&
                   isConnected &&
@@ -699,14 +1049,23 @@ export function BridgeCard() {
               }
               className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#10B981] px-5 py-3.5 text-sm font-semibold text-[#041B11] transition hover:bg-[#34D399] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <Wallet className="h-4 w-4" />
-              {fromChain.id === "stellar" && !isConnected
-                ? isConnecting
-                  ? "Connecting wallet..."
-                  : "Connect Stellar wallet to continue"
-                : fromChain.addressKind === "evm" && !evmAddress
-                  ? `Connect ${fromChain.name} wallet`
-                  : `Bridge ${validAmount ? amount : ""} USDC to ${toChain.name}`}
+              {activeBridge?.stage === "approving" ||
+              activeBridge?.stage === "burning" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Wallet className="h-4 w-4" />
+              )}
+              {activeBridge?.stage === "approving"
+                ? "Step 1/2: Approve USDC in wallet..."
+                : activeBridge?.stage === "burning"
+                  ? "Step 2/2: Confirm CCTP burn in wallet..."
+                  : fromChain.id === "stellar" && !isConnected
+                    ? isConnecting
+                      ? "Connecting wallet..."
+                      : "Connect Stellar wallet to continue"
+                    : fromChain.addressKind === "evm" && !evmAddress
+                      ? `Connect ${fromChain.name} wallet`
+                      : `Bridge ${validAmount ? amount : ""} USDC to ${toChain.name}`}
             </button>
 
             <p className="text-center text-[11px] text-[#8E95A9]">
