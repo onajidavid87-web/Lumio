@@ -52,14 +52,22 @@ function AssetIcon({ code, isNative }: { code: string; isNative: boolean }) {
 
   if (code.toUpperCase() === "USDC") {
     return (
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-[#F8FAFC] ring-1 ring-white/[0.12]">
-        <span className="text-base font-semibold">$</span>
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#2775CA]/15 text-[#2775CA] ring-1 ring-[#2775CA]/35">
+        <span className="text-base font-bold">$</span>
+      </div>
+    );
+  }
+
+  if (code.toUpperCase() === "LUM") {
+    return (
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-violet-500/15 text-violet-500 ring-1 ring-violet-500/35">
+        <span className="text-xs font-bold tracking-tight">LUM</span>
       </div>
     );
   }
 
   return (
-    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-[#CBD5E1] ring-1 ring-white/[0.1]">
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-500 ring-1 ring-amber-500/30">
       <Coins className="h-4 w-4" />
     </div>
   );
@@ -174,8 +182,8 @@ export function BalancesPanel({
       )}
 
       {!isConnected || !address ? (
-        <div className="divide-y divide-white/[0.06] rounded-2xl border border-white/[0.06] bg-[#0D0F16]">
-          <div className="flex items-center justify-between px-4 py-3.5 opacity-60">
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between rounded-2xl border border-white/[0.08] bg-[#171A25] px-4 py-3.5 opacity-65 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">
             <div className="flex items-center gap-3">
               <AssetIcon code="XLM" isNative />
               <div>
@@ -185,7 +193,7 @@ export function BalancesPanel({
             </div>
             <p className="font-mono text-sm text-[#8E95A9] tabular-nums">—</p>
           </div>
-          <div className="flex items-center justify-between px-4 py-3.5 opacity-60">
+          <div className="flex items-center justify-between rounded-2xl border border-white/[0.08] bg-[#171A25] px-4 py-3.5 opacity-65 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">
             <div className="flex items-center gap-3">
               <AssetIcon code="USDC" isNative={false} />
               <div>
@@ -213,7 +221,7 @@ export function BalancesPanel({
           </p>
         </div>
       ) : (
-        <div className="divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.06] bg-[#0D0F16]">
+        <div className="space-y-2.5">
           {snapshot?.balances.map((item) => {
             const isZeroBalance = Number(item.balance) === 0;
             const canRemove =
@@ -225,7 +233,7 @@ export function BalancesPanel({
             return (
               <div
                 key={item.id}
-                className="flex items-center justify-between gap-3 px-4 py-3.5 transition hover:bg-white/[0.02]"
+                className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#171A25] px-4 py-3.5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)] transition hover:border-white/20 hover:bg-[#1F2332]"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <AssetIcon

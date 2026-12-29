@@ -30,19 +30,19 @@ export function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#090A0F]/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-        <div className="flex items-center gap-3">
-          <Link href="/" className="flex items-center gap-2.5">
+    <header className="pointer-events-none sticky top-0 z-30 px-3 pt-3 sm:px-6 sm:pt-4">
+      <div className="lumio-nav-pill pointer-events-auto mx-auto flex max-w-4xl items-center justify-between gap-2 rounded-full border border-white/[0.1] bg-[#10131D]/85 px-2.5 py-2 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),0_16px_44px_-14px_rgba(0,0,0,0.85)] backdrop-blur-xl sm:px-3.5">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <Link href="/" className="flex items-center gap-2 pl-0.5">
             <Image
               src="/lumio-logo.jpg"
               alt="Lumio logo"
-              width={36}
-              height={36}
+              width={32}
+              height={32}
               priority
-              className="h-9 w-9 rounded-xl border border-white/[0.1] object-cover"
+              className="h-8 w-8 rounded-full border border-white/[0.12] object-cover"
             />
-            <span className="text-lg font-semibold tracking-tight text-[#F8FAFC]">
+            <span className="text-base font-semibold tracking-tight text-[#F8FAFC] sm:text-lg">
               Lumio
             </span>
           </Link>
@@ -50,7 +50,7 @@ export function Navbar() {
           <div
             role="group"
             aria-label="Network selector"
-            className="inline-flex rounded-full border border-white/[0.08] bg-[#12141C] p-0.5 text-[11px] font-semibold"
+            className="inline-flex rounded-full border border-white/[0.08] bg-[#0D0F16] p-0.5 text-[11px] font-semibold"
           >
             <button
               type="button"
@@ -77,7 +77,7 @@ export function Navbar() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={toggleTheme}
@@ -87,12 +87,12 @@ export function Navbar() {
             title={
               theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
             }
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.09] bg-[#12141C] text-[#8E95A9] transition hover:border-white/20 hover:text-[#F8FAFC]"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.09] bg-[#0D0F16] text-[#8E95A9] transition hover:border-white/20 hover:text-[#F8FAFC] sm:h-9 sm:w-9"
           >
             {theme === "dark" ? (
-              <Sun className="h-4 w-4" />
+              <Sun className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             ) : (
-              <Moon className="h-4 w-4" />
+              <Moon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             )}
           </button>
 
@@ -101,9 +101,9 @@ export function Navbar() {
               type="button"
               onClick={connect}
               disabled={isConnecting}
-              className="inline-flex items-center gap-2 rounded-full bg-[#10B981] px-4 py-2 text-sm font-semibold text-[#041B11] transition hover:bg-[#34D399] disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#10B981] px-3.5 py-1.5 text-xs font-semibold text-[#041B11] transition hover:bg-[#34D399] disabled:cursor-not-allowed disabled:opacity-60 sm:gap-2 sm:px-4 sm:py-2 sm:text-sm"
             >
-              <Wallet className="h-4 w-4" />
+              <Wallet className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               {isConnecting ? "Connecting..." : "Connect"}
             </button>
           ) : (
@@ -112,7 +112,7 @@ export function Navbar() {
                 type="button"
                 onClick={handleCopy}
                 title="Copy wallet address"
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-[#12141C] px-3 py-1.5 font-mono text-xs text-[#F8FAFC] transition hover:border-white/20"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-[#0D0F16] px-2.5 py-1.5 font-mono text-xs text-[#F8FAFC] transition hover:border-white/20 sm:px-3"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
                 <span>{formatShortAddress(address, 4, 4)}</span>
@@ -127,7 +127,7 @@ export function Navbar() {
                 type="button"
                 onClick={openProfile}
                 title="Wallet details"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.09] bg-[#12141C] text-[#8E95A9] transition hover:border-white/20 hover:text-[#F8FAFC]"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.09] bg-[#0D0F16] text-[#8E95A9] transition hover:border-white/20 hover:text-[#F8FAFC]"
               >
                 <User className="h-3.5 w-3.5" />
               </button>
@@ -136,7 +136,7 @@ export function Navbar() {
                 type="button"
                 onClick={disconnect}
                 title="Disconnect wallet"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.09] bg-[#12141C] text-[#8E95A9] transition hover:border-red-500/30 hover:text-red-400"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.09] bg-[#0D0F16] text-[#8E95A9] transition hover:border-red-500/30 hover:text-red-400"
               >
                 <LogOut className="h-3.5 w-3.5" />
               </button>

@@ -213,7 +213,7 @@ export function AccountBanner() {
                 }`}
               >
                 <ArrowDownToLine
-                  className={`h-4 w-4 ${anchorFlow === "deposit" ? "" : "text-[#8E95A9]"}`}
+                  className={`h-4 w-4 ${anchorFlow === "deposit" ? "" : "text-emerald-500"}`}
                 />
                 <span>Deposit</span>
               </button>
@@ -227,7 +227,7 @@ export function AccountBanner() {
                 }`}
               >
                 <ArrowUpFromLine
-                  className={`h-4 w-4 ${anchorFlow === "withdraw" ? "" : "text-[#8E95A9]"}`}
+                  className={`h-4 w-4 ${anchorFlow === "withdraw" ? "" : "text-amber-500"}`}
                 />
                 <span>Withdraw</span>
               </button>
@@ -241,7 +241,7 @@ export function AccountBanner() {
                 }`}
               >
                 <Send
-                  className={`h-4 w-4 ${showSend ? "" : "text-[#8E95A9]"}`}
+                  className={`h-4 w-4 ${showSend ? "" : "text-sky-500"}`}
                 />
                 <span>Send</span>
               </button>
@@ -255,7 +255,7 @@ export function AccountBanner() {
                 }`}
               >
                 <QrCode
-                  className={`h-4 w-4 ${showReceive ? "" : "text-[#8E95A9]"}`}
+                  className={`h-4 w-4 ${showReceive ? "" : "text-violet-500"}`}
                 />
                 <span>Receive</span>
               </button>
