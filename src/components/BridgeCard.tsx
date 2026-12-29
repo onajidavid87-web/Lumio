@@ -23,12 +23,15 @@ import {
   BridgeChainConfig,
   BridgeChainId,
   CctpAttestationResult,
+  RecentBridgeTransfer,
   STELLAR_CCTP_TESTNET,
   SavedBridgeContact,
   getBridgeChain,
+  loadRecentBridgeTransfers,
   loadSavedContacts,
   removeBridgeContact,
   saveBridgeContact,
+  saveRecentBridgeTransfer,
   validateChainAddress,
 } from "@/lib/cctp";
 import { formatShortAddress, formatStellarAmount } from "@/lib/stellar";
@@ -83,8 +86,13 @@ export function BridgeCard() {
   const [contactLabel, setContactLabel] = useState("");
   const [showSaveContact, setShowSaveContact] = useState(false);
 
-  // External EVM wallet address when bridging from Base / Ethereum / Arbitrum -> Stellar
+  // External EVM / Solana wallet addresses for one-tap auto-fill
   const [evmAddress, setEvmAddress] = useState<string | null>(null);
+  const [solanaAddress, setSolanaAddress] = useState<string | null>(null);
+  const [showFeeDetails, setShowFeeDetails] = useState(false);
+  const [recentTransfers, setRecentTransfers] = useState<
+    RecentBridgeTransfer[]
+  >([]);
   const [bridgeNotice, setBridgeNotice] = useState<string | null>(null);
 
   // Claim / Attestation tab state
@@ -98,8 +106,11 @@ export function BridgeCard() {
   const [copiedAttestation, setCopiedAttestation] = useState(false);
 
   useEffect(() => {
-    queueMicrotask(() => setContacts(loadSavedContacts()));
-  }, []);
+    queueMicrotask(() => {
+      setContacts(loadSavedContacts());
+      setRecentTransfers(loadRecentBridgeTransfers(network));
+    });
+  }, [network]);
 
   const fromChain = useMemo(() => getBridgeChain(fromChainId), [fromChainId]);
   const toChain = useMemo(() => getBridgeChain(toChainId), [toChainId]);
@@ -167,7 +178,7 @@ export function BridgeCard() {
     toast(`Saved ${label}`, "success");
   };
 
-  const handleConnectEvm = async () => {
+  const handleConnectEvm = async (fillRecipient = false) => {
     const eth = (
       window as unknown as {
         ethereum?: {
@@ -177,17 +188,51 @@ export function BridgeCard() {
     ).ethereum;
 
     if (!eth) {
-      toast("Install MetaMask, Rabby, or Coinbase Wallet for EVM chains", "error");
+      toast(
+        "Install MetaMask, Rabby, or Coinbase Wallet for EVM chains",
+        "error"
+      );
       return;
     }
     try {
       const accounts = await eth.request({ method: "eth_requestAccounts" });
       if (accounts[0]) {
         setEvmAddress(accounts[0]);
+        if (fillRecipient) setRecipient(accounts[0]);
         toast(`Connected ${formatShortAddress(accounts[0], 6, 4)}`, "success");
       }
     } catch {
       toast("EVM wallet connection rejected", "error");
+    }
+  };
+
+  const handleConnectSolana = async (fillRecipient = false) => {
+    const win = window as unknown as {
+      phantom?: {
+        solana?: {
+          connect: () => Promise<{ publicKey: { toString: () => string } }>;
+        };
+      };
+      solana?: {
+        connect: () => Promise<{ publicKey: { toString: () => string } }>;
+      };
+    };
+    const provider = win.phantom?.solana ?? win.solana;
+
+    if (!provider) {
+      toast("Install Phantom or Solflare to connect a Solana wallet", "error");
+      return;
+    }
+    try {
+      const resp = await provider.connect();
+      const pubkey = resp?.publicKey?.toString?.();
+      if (pubkey) {
+        setSolanaAddress(pubkey);
+        if (fillRecipient) setRecipient(pubkey);
+        toast(`Connected ${formatShortAddress(pubkey, 6, 4)}`, "success");
+      }
+    } catch {
+      toast("Solana wallet connection rejected", "error");
     }
   };
 
@@ -224,7 +269,20 @@ export function BridgeCard() {
       if (!res.ok) {
         throw new Error(data.error || "Could not check Circle Iris attestation.");
       }
-      setAttestationResult(data as CctpAttestationResult);
+      const result = data as CctpAttestationResult;
+      setAttestationResult(result);
+      if (result.status === "complete" || result.status === "pending") {
+        const updated = saveRecentBridgeTransfer({
+          network,
+          fromChainId: claimSourceChain,
+          toChainId: claimSourceChain === "stellar" ? "base" : "stellar",
+          amount: "USDC",
+          recipient: "",
+          txHash: claimTxHash.trim(),
+          status: result.status,
+        });
+        setRecentTransfers(updated);
+      }
     } catch (err) {
       setClaimError(
         err instanceof Error ? err.message : "Attestation lookup failed."
@@ -442,29 +500,60 @@ export function BridgeCard() {
                 </button>
               </div>
 
-              {/* Quick self-fill or save contact */}
+              {/* One-tap destination wallet auto-fill + save contact */}
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                {toChain.id === "stellar" && isConnected && address ? (
+                {toChain.id === "stellar" ? (
+                  isConnected && address ? (
+                    <button
+                      type="button"
+                      onClick={() => setRecipient(address)}
+                      className="font-medium text-[#34D399] underline-offset-2 hover:underline"
+                    >
+                      Use my connected Stellar wallet
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => connect()}
+                      className="font-medium text-[#34D399] underline-offset-2 hover:underline"
+                    >
+                      Connect a Stellar wallet to fill this in
+                    </button>
+                  )
+                ) : toChain.addressKind === "evm" ? (
+                  evmAddress ? (
+                    <button
+                      type="button"
+                      onClick={() => setRecipient(evmAddress)}
+                      className="font-medium text-[#34D399] underline-offset-2 hover:underline"
+                    >
+                      Use {formatShortAddress(evmAddress, 6, 4)}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleConnectEvm(true)}
+                      className="font-medium text-[#34D399] underline-offset-2 hover:underline"
+                    >
+                      Connect a {toChain.name} wallet to fill this in
+                    </button>
+                  )
+                ) : solanaAddress ? (
                   <button
                     type="button"
-                    onClick={() => setRecipient(address)}
-                    className="font-medium text-[#34D399] hover:underline"
+                    onClick={() => setRecipient(solanaAddress)}
+                    className="font-medium text-[#34D399] underline-offset-2 hover:underline"
                   >
-                    Use my connected Stellar wallet
-                  </button>
-                ) : toChain.addressKind === "evm" && evmAddress ? (
-                  <button
-                    type="button"
-                    onClick={() => setRecipient(evmAddress)}
-                    className="font-medium text-[#34D399] hover:underline"
-                  >
-                    Use my connected EVM wallet
+                    Use {formatShortAddress(solanaAddress, 6, 4)}
                   </button>
                 ) : (
-                  <span className="text-[11px] text-[#6B7280]">
-                    Native USDC arrives directly on{" "}
-                    {network === "testnet" ? toChain.testnetName : toChain.name}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleConnectSolana(true)}
+                    className="font-medium text-[#34D399] underline-offset-2 hover:underline"
+                  >
+                    Connect a Solana wallet to fill this in
+                  </button>
                 )}
 
                 {recipientValid && !showSaveContact && (
@@ -526,18 +615,70 @@ export function BridgeCard() {
               )}
             </div>
 
-            {/* They get about */}
-            <div className="flex items-center justify-between rounded-2xl border border-white/[0.06] bg-[#0D0F16] px-4 py-3.5 text-xs">
-              <div>
-                <p className="text-[#8E95A9]">They get about</p>
-                <p className="mt-0.5 text-[11px] text-[#6B7280]">
-                  1:1 native USDC · Est. {toChain.etaLabel}
+            {/* They get about + expandable Fee & Security details */}
+            <div className="rounded-2xl border border-white/[0.06] bg-[#0D0F16] px-4 py-3.5 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[#8E95A9]">They get about</p>
+                  <p className="mt-0.5 text-[11px] text-[#6B7280]">
+                    1:1 native USDC · Est. {toChain.etaLabel}
+                  </p>
+                </div>
+                <p className="font-mono text-base font-semibold text-[#F8FAFC] tabular-nums">
+                  {validAmount ? formatStellarAmount(amount) : "—"}{" "}
+                  <span className="text-xs font-medium text-[#8E95A9]">
+                    USDC
+                  </span>
                 </p>
               </div>
-              <p className="font-mono text-base font-semibold text-[#F8FAFC] tabular-nums">
-                {validAmount ? formatStellarAmount(amount) : "—"}{" "}
-                <span className="text-xs font-medium text-[#8E95A9]">USDC</span>
-              </p>
+
+              <button
+                type="button"
+                onClick={() => setShowFeeDetails((prev) => !prev)}
+                className="mt-2.5 flex w-full items-center justify-between border-t border-white/[0.06] pt-2.5 text-[11px] font-medium text-[#8E95A9] transition hover:text-[#F8FAFC]"
+              >
+                <span>Fee &amp; security breakdown</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${showFeeDetails ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {showFeeDetails && (
+                <div className="mt-2.5 space-y-1.5 text-[11px]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#8E95A9]">Lumio protocol fee</span>
+                    <span className="font-mono font-semibold text-[#34D399]">
+                      $0.00
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#8E95A9]">Network gas</span>
+                    <span className="font-mono text-[#F8FAFC]">
+                      {fromChain.id === "stellar"
+                        ? "~0.0001 XLM"
+                        : `Standard ${fromChain.name} gas`}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#8E95A9]">Bridge protocol</span>
+                    <span className="font-mono text-[#F8FAFC]">
+                      Circle CCTP V2 (Non-custodial)
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#8E95A9]">
+                      Stellar TokenMessenger
+                    </span>
+                    <span className="font-mono text-[#CBD5E1]">
+                      {formatShortAddress(
+                        STELLAR_CCTP_TESTNET.tokenMessengerMinter,
+                        6,
+                        6
+                      )}
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
 
             {bridgeNotice && (
@@ -703,6 +844,87 @@ export function BridgeCard() {
           </form>
         </section>
       )}
+
+      {/* Recent bridge transfers — Xebra-inspired history card */}
+      <section className="fintech-card rounded-3xl p-5">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-[#F8FAFC]">
+            Recent transfers
+          </h2>
+          {recentTransfers.length > 0 && (
+            <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-[#8E95A9]">
+              {recentTransfers.length}
+            </span>
+          )}
+        </div>
+
+        {!isConnected && recentTransfers.length === 0 ? (
+          <div className="rounded-2xl border border-white/[0.06] bg-[#171A25] px-4 py-5 text-center">
+            <p className="text-xs text-[#8E95A9]">
+              Connect your wallet or check a CCTP hash to track recent transfers.
+            </p>
+            <button
+              type="button"
+              onClick={() => connect()}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-[#12141C] px-4 py-1.5 text-xs font-semibold text-[#F8FAFC] transition hover:border-[#10B981]/50"
+            >
+              <Wallet className="h-3.5 w-3.5 text-[#34D399]" />
+              Connect wallet
+            </button>
+          </div>
+        ) : recentTransfers.length === 0 ? (
+          <div className="rounded-2xl border border-white/[0.06] bg-[#171A25] px-4 py-5 text-center">
+            <p className="text-xs text-[#8E95A9]">
+              No bridge transfers tracked on{" "}
+              {network === "testnet" ? "Testnet" : "Mainnet"} yet.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {recentTransfers.map((tr) => {
+              const src = getBridgeChain(tr.fromChainId);
+              const dst = getBridgeChain(tr.toChainId);
+              return (
+                <div
+                  key={tr.id}
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-[#171A25] px-3.5 py-3"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold text-[#F8FAFC]">
+                        {src.name} → {dst.name}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          tr.status === "complete"
+                            ? "bg-emerald-500/15 text-emerald-500"
+                            : "bg-amber-500/15 text-amber-500"
+                        }`}
+                      >
+                        {tr.status === "complete" ? "Attested" : "Pending"}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate font-mono text-[11px] text-[#8E95A9]">
+                      {formatShortAddress(tr.txHash, 10, 8)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setClaimSourceChain(tr.fromChainId);
+                      setClaimTxHash(tr.txHash);
+                      setTab("claim");
+                    }}
+                    className="shrink-0 rounded-full border border-white/[0.1] bg-[#12141C] px-3 py-1 text-[11px] font-semibold text-[#34D399] transition hover:border-[#10B981]/50"
+                  >
+                    Inspect
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {/* Burn, attest, mint — Xebra-inspired 3-step explainer */}
       <section className="fintech-card rounded-3xl p-5">

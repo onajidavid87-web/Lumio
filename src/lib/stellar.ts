@@ -332,6 +332,200 @@ export async function submitSignedXdr(signedTxXdr: string) {
   return server.submitTransaction(transaction);
 }
 
+export interface AccountActivityItem {
+  id: string;
+  kind:
+    | "received"
+    | "sent"
+    | "swap"
+    | "trustline"
+    | "offer"
+    | "pool"
+    | "funded"
+    | "other";
+  title: string;
+  subtitle: string;
+  amountLabel: string;
+  isPositive?: boolean;
+  createdAt: string;
+  txHash: string;
+}
+
+interface HorizonOperationRecord {
+  id: string;
+  type: string;
+  created_at: string;
+  transaction_hash: string;
+  from?: string;
+  to?: string;
+  funder?: string;
+  account?: string;
+  starting_balance?: string;
+  amount?: string;
+  source_amount?: string;
+  asset_type?: string;
+  asset_code?: string;
+  source_asset_type?: string;
+  source_asset_code?: string;
+  buying_asset_type?: string;
+  buying_asset_code?: string;
+  selling_asset_type?: string;
+  selling_asset_code?: string;
+  limit?: string;
+  shares_received?: string;
+  shares?: string;
+}
+
+function opAssetCode(type?: string, code?: string): string {
+  if (type === "native") return "XLM";
+  return code || "ASSET";
+}
+
+/**
+ * Fetches the most recent successful Horizon operations for an account
+ * and formats them into clean wallet activity rows.
+ */
+export async function fetchAccountActivity(
+  accountAddress: string,
+  limit = 12
+): Promise<AccountActivityItem[]> {
+  if (!StrKey.isValidEd25519PublicKey(accountAddress)) {
+    return [];
+  }
+
+  const res = await fetch(
+    `${getHorizonUrl()}/accounts/${accountAddress}/operations?order=desc&limit=${limit}&include_failed=false`,
+    { cache: "no-store" }
+  );
+
+  if (res.status === 404) {
+    return [];
+  }
+  if (!res.ok) {
+    throw new Error(`Horizon activity error (${res.status})`);
+  }
+
+  const data = (await res.json()) as {
+    _embedded?: { records?: HorizonOperationRecord[] };
+  };
+  const records = data._embedded?.records ?? [];
+
+  return records.map((op): AccountActivityItem => {
+    const base = {
+      id: op.id,
+      createdAt: op.created_at,
+      txHash: op.transaction_hash,
+    };
+
+    if (op.type === "create_account") {
+      const isIncoming = op.account === accountAddress;
+      const amt = formatStellarAmount(op.starting_balance ?? "0");
+      return {
+        ...base,
+        kind: isIncoming ? "funded" : "sent",
+        title: isIncoming ? "Wallet activated" : "Funded account",
+        subtitle: isIncoming
+          ? `From ${formatShortAddress(op.funder ?? "", 4, 4)}`
+          : `To ${formatShortAddress(op.account ?? "", 4, 4)}`,
+        amountLabel: `${isIncoming ? "+" : "-"}${amt} XLM`,
+        isPositive: isIncoming,
+      };
+    }
+
+    if (op.type === "payment") {
+      const code = opAssetCode(op.asset_type, op.asset_code);
+      const isIncoming = op.to === accountAddress;
+      const amt = formatStellarAmount(op.amount ?? "0");
+      return {
+        ...base,
+        kind: isIncoming ? "received" : "sent",
+        title: isIncoming ? `Received ${code}` : `Sent ${code}`,
+        subtitle: isIncoming
+          ? `From ${formatShortAddress(op.from ?? "", 4, 4)}`
+          : `To ${formatShortAddress(op.to ?? "", 4, 4)}`,
+        amountLabel: `${isIncoming ? "+" : "-"}${amt} ${code}`,
+        isPositive: isIncoming,
+      };
+    }
+
+    if (
+      op.type === "path_payment_strict_send" ||
+      op.type === "path_payment_strict_receive"
+    ) {
+      const fromCode = opAssetCode(op.source_asset_type, op.source_asset_code);
+      const toCode = opAssetCode(op.asset_type, op.asset_code);
+      const fromAmt = formatStellarAmount(op.source_amount ?? "0");
+      const toAmt = formatStellarAmount(op.amount ?? "0");
+      return {
+        ...base,
+        kind: "swap",
+        title: `Swapped ${fromCode} → ${toCode}`,
+        subtitle: `${fromAmt} ${fromCode} paid`,
+        amountLabel: `+${toAmt} ${toCode}`,
+        isPositive: true,
+      };
+    }
+
+    if (op.type === "change_trust") {
+      const code = opAssetCode(op.asset_type, op.asset_code);
+      const isRemove = Number(op.limit ?? "1") === 0;
+      return {
+        ...base,
+        kind: "trustline",
+        title: isRemove ? `Removed ${code}` : `Added ${code}`,
+        subtitle: isRemove ? "Trustline closed" : "Asset enabled in wallet",
+        amountLabel: isRemove ? "Removed" : "Enabled",
+      };
+    }
+
+    if (op.type === "manage_sell_offer" || op.type === "manage_buy_offer") {
+      const sellCode = opAssetCode(
+        op.selling_asset_type,
+        op.selling_asset_code
+      );
+      const buyCode = opAssetCode(op.buying_asset_type, op.buying_asset_code);
+      const isCancel = Number(op.amount ?? "1") === 0;
+      return {
+        ...base,
+        kind: "offer",
+        title: isCancel
+          ? `Cancelled ${sellCode}/${buyCode}`
+          : `Limit order ${sellCode} → ${buyCode}`,
+        subtitle: isCancel ? "Order book" : "Stellar DEX order book",
+        amountLabel: isCancel
+          ? "Cancelled"
+          : `${formatStellarAmount(op.amount ?? "0")} ${op.type === "manage_sell_offer" ? sellCode : buyCode}`,
+      };
+    }
+
+    if (
+      op.type === "liquidity_pool_deposit" ||
+      op.type === "liquidity_pool_withdraw"
+    ) {
+      const isDeposit = op.type === "liquidity_pool_deposit";
+      const shares = formatStellarAmount(
+        (isDeposit ? op.shares_received : op.shares) ?? "0"
+      );
+      return {
+        ...base,
+        kind: "pool",
+        title: isDeposit ? "Added liquidity" : "Removed liquidity",
+        subtitle: "Stellar AMM pool",
+        amountLabel: `${isDeposit ? "+" : "-"}${shares} LP`,
+        isPositive: isDeposit,
+      };
+    }
+
+    return {
+      ...base,
+      kind: "other",
+      title: op.type.replace(/_/g, " "),
+      subtitle: "Stellar ledger operation",
+      amountLabel: "Confirmed",
+    };
+  });
+}
+
 /**
  * Extracts a human-readable error message from Horizon or Stellar SDK errors.
  */

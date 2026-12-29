@@ -185,3 +185,75 @@ export interface CctpAttestationResult {
   eventNonce?: string;
   cctpVersion?: number;
 }
+
+export interface RecentBridgeTransfer {
+  id: string;
+  network: StellarNetworkId;
+  fromChainId: BridgeChainId;
+  toChainId: BridgeChainId;
+  amount: string;
+  recipient: string;
+  txHash: string;
+  status: "pending" | "complete";
+  createdAt: string;
+}
+
+const TRANSFERS_STORAGE_KEY = "lumio_bridge_transfers_v1";
+
+export function loadRecentBridgeTransfers(
+  network: StellarNetworkId
+): RecentBridgeTransfer[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(TRANSFERS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as RecentBridgeTransfer[]).filter(
+      (t) => t.network === network
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function saveRecentBridgeTransfer(
+  transfer: Omit<RecentBridgeTransfer, "id" | "createdAt">
+): RecentBridgeTransfer[] {
+  let all: RecentBridgeTransfer[] = [];
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.localStorage.getItem(TRANSFERS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) all = parsed as RecentBridgeTransfer[];
+      }
+    } catch {
+      all = [];
+    }
+  }
+  const deduped = all.filter(
+    (t) =>
+      !(
+        t.network === transfer.network &&
+        t.txHash.toLowerCase() === transfer.txHash.toLowerCase()
+      )
+  );
+  const next: RecentBridgeTransfer[] = [
+    {
+      ...transfer,
+      id: `${transfer.network}-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+    },
+    ...deduped,
+  ].slice(0, 20);
+
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(TRANSFERS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }
+  return next.filter((t) => t.network === transfer.network);
+}

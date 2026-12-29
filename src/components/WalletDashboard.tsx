@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AccountBanner } from "@/components/AccountBanner";
 import { BalancesPanel } from "@/components/BalancesPanel";
+import { RecentActivityPanel } from "@/components/RecentActivityPanel";
 import { TrustlineForm } from "@/components/TrustlineForm";
 
 export function WalletDashboard() {
@@ -22,6 +23,7 @@ export function WalletDashboard() {
       <div className="space-y-5">
         <AccountBanner />
         <BalancesPanel onOpenAddAsset={() => setIsAddAssetOpen(true)} />
+        <RecentActivityPanel />
       </div>
 
       {isAddAssetOpen && (
