@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { BottomNav } from "@/components/BottomNav";
@@ -20,10 +20,39 @@ const jetbrainsMono = JetBrains_Mono({
   weight: ["400", "500", "600"],
 });
 
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#06070B" },
+    { media: "(prefers-color-scheme: light)", color: "#eef4fa" },
+  ],
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export const metadata: Metadata = {
-  title: "Lumio — Stellar Testnet Wallet",
+  title: "Lumio — Stellar Exchange, Swap, Bridge & Shield",
   description:
-    "Connect your wallet, check your balances, and add Stellar Testnet assets.",
+    "Non-custodial Stellar wallet & exchange: live DEX order books, instant path-finding swaps, AMM pools, SEP-24 anchors, multichain Circle CCTP USDC bridge, and Lumio Shield stealth receive.",
+  applicationName: "Lumio",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Lumio",
+  },
+  openGraph: {
+    title: "Lumio — Stellar Exchange, Swap, Bridge & Shield",
+    description:
+      "Trade live Stellar DEX order books, swap via Horizon path-finding, bridge native USDC via Circle CCTP V2, and receive privately with Lumio Shield.",
+    type: "website",
+    siteName: "Lumio",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Lumio — Stellar Exchange, Swap, Bridge & Shield",
+    description:
+      "Non-custodial Stellar wallet, DEX, AMM pools, multichain USDC bridge, and one-time stealth receive.",
+  },
 };
 
 export default function RootLayout({

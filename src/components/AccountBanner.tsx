@@ -87,20 +87,46 @@ export function AccountBanner() {
   const reserves =
     snapshot && snapshot.isFunded ? calculateXlmReserves(snapshot) : null;
 
-  const portfolioUsd = useMemo(() => {
-    if (!snapshot || !snapshot.isFunded) return 0;
-    let total = 0;
+  const { portfolioUsd, allocation } = useMemo(() => {
+    if (!snapshot || !snapshot.isFunded) {
+      return {
+        portfolioUsd: 0,
+        allocation: [] as Array<{
+          code: string;
+          pct: number;
+          color: string;
+        }>,
+      };
+    }
+    let xlmVal = 0;
+    let usdcVal = 0;
+    let lumVal = 0;
     for (const line of snapshot.balances) {
       const bal = Number(line.balance) || 0;
       if (line.assetType === "native") {
-        total += bal * priceFeed.xlmUsd;
+        xlmVal += bal * priceFeed.xlmUsd;
       } else if (line.assetCode.toUpperCase() === "USDC") {
-        total += bal;
+        usdcVal += bal;
       } else if (line.assetCode.toUpperCase() === "LUM") {
-        total += bal * 0.2 * priceFeed.xlmUsd;
+        lumVal += bal * 0.2 * priceFeed.xlmUsd;
       }
     }
-    return total;
+    const total = xlmVal + usdcVal + lumVal;
+    if (total <= 0) {
+      return { portfolioUsd: 0, allocation: [] };
+    }
+    const segments = [
+      { code: "XLM", val: xlmVal, color: "#10B981" },
+      { code: "USDC", val: usdcVal, color: "#2775CA" },
+      { code: "LUM", val: lumVal, color: "#8B5CF6" },
+    ]
+      .filter((s) => s.val > 0)
+      .map((s) => ({
+        code: s.code,
+        pct: Math.round((s.val / total) * 100),
+        color: s.color,
+      }));
+    return { portfolioUsd: total, allocation: segments };
   }, [snapshot, priceFeed.xlmUsd]);
 
   const formattedUsd = new Intl.NumberFormat("en-US", {
@@ -228,6 +254,42 @@ export function AccountBanner() {
                   <Copy className="h-3.5 w-3.5" />
                 )}
               </button>
+            </div>
+          )}
+
+          {/* Portfolio allocation bar */}
+          {isConnected && address && allocation.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                {allocation.map((seg) => (
+                  <div
+                    key={seg.code}
+                    style={{
+                      width: `${Math.max(seg.pct, 3)}%`,
+                      backgroundColor: seg.color,
+                    }}
+                    className="h-full first:rounded-l-full last:rounded-r-full"
+                    title={`${seg.code}: ${seg.pct}%`}
+                  />
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] text-[#8E95A9]">
+                {allocation.map((seg) => (
+                  <span
+                    key={seg.code}
+                    className="inline-flex items-center gap-1.5 font-mono tabular-nums"
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: seg.color }}
+                    />
+                    <span className="font-semibold text-[#F8FAFC]">
+                      {seg.code}
+                    </span>
+                    <span>{mask(`${seg.pct}%`, "••%")}</span>
+                  </span>
+                ))}
+              </div>
             </div>
           )}
 

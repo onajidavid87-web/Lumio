@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertCircle,
   Check,
@@ -97,10 +97,41 @@ export function BalancesPanel({
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [xlmUsd, setXlmUsd] = useState<number>(0.25);
   const [removeMessage, setRemoveMessage] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/prices")
+      .then((r) => r.json())
+      .then((data: { xlmUsd?: number }) => {
+        if (active && typeof data.xlmUsd === "number") {
+          setXlmUsd(data.xlmUsd);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const getUsdValue = (item: AccountBalanceItem): string | null => {
+    const bal = Number(item.balance) || 0;
+    let usd: number | null = null;
+    if (item.assetType === "native") usd = bal * xlmUsd;
+    else if (item.assetCode.toUpperCase() === "USDC") usd = bal;
+    else if (item.assetCode.toUpperCase() === "LUM") usd = bal * 0.2 * xlmUsd;
+    if (usd === null) return null;
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(usd);
+  };
 
   const handleCopy = async (id: string, text: string) => {
     await navigator.clipboard.writeText(text);
@@ -271,9 +302,16 @@ export function BalancesPanel({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-3">
-                  <p className="font-mono text-sm font-semibold text-[#F8FAFC] tabular-nums">
-                    {mask(formatStellarAmount(item.balance), "••••")}
-                  </p>
+                  <div className="text-right">
+                    <p className="font-mono text-sm font-semibold text-[#F8FAFC] tabular-nums">
+                      {mask(formatStellarAmount(item.balance), "••••")}
+                    </p>
+                    {getUsdValue(item) && (
+                      <p className="mt-0.5 font-mono text-[11px] text-[#8E95A9] tabular-nums">
+                        {mask(getUsdValue(item)!, "••••")}
+                      </p>
+                    )}
+                  </div>
 
                   {canRemove && (
                     <button
