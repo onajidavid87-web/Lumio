@@ -9,6 +9,7 @@ import {
   Loader2,
   RefreshCw,
 } from "lucide-react";
+import { usePrivacy } from "@/context/PrivacyContext";
 import { useToast } from "@/context/ToastContext";
 import { useWallet } from "@/context/WalletContext";
 import {
@@ -61,6 +62,7 @@ export function ClaimableBalancesPanel() {
   const { address, isConnected, network, snapshot, refreshBalances } =
     useWallet();
   const { toast } = useToast();
+  const { mask } = usePrivacy();
 
   const [items, setItems] = useState<ClaimableBalanceItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -222,7 +224,10 @@ export function ClaimableBalancesPanel() {
                   />
                   <div className="min-w-0">
                     <p className="truncate font-mono text-sm font-semibold text-[#F8FAFC] tabular-nums">
-                      +{formatStellarAmount(item.amount)} {item.assetCode}
+                      {mask(
+                        `+${formatStellarAmount(item.amount)} ${item.assetCode}`,
+                        `•••• ${item.assetCode}`
+                      )}
                     </p>
                     <p className="mt-0.5 truncate text-[11px] text-[#8E95A9]">
                       {item.sponsor

@@ -11,6 +11,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
+import { usePrivacy } from "@/context/PrivacyContext";
 import { useWallet } from "@/context/WalletContext";
 import {
   AccountBalanceItem,
@@ -92,6 +93,7 @@ export function BalancesPanel({
     isLoadingBalances,
     refreshBalances,
   } = useWallet();
+  const { mask } = usePrivacy();
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
@@ -270,7 +272,7 @@ export function BalancesPanel({
 
                 <div className="flex shrink-0 items-center gap-3">
                   <p className="font-mono text-sm font-semibold text-[#F8FAFC] tabular-nums">
-                    {formatStellarAmount(item.balance)}
+                    {mask(formatStellarAmount(item.balance), "••••")}
                   </p>
 
                   {canRemove && (

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import QRCode from "qrcode";
-import { Check, Copy, QrCode, X } from "lucide-react";
+import { Check, Copy, QrCode, Shield, X } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useWallet } from "@/context/WalletContext";
@@ -121,6 +122,15 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
             )}
             {copied ? "Copied address" : "Copy address"}
           </button>
+
+          <Link
+            href="/shield"
+            onClick={onClose}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border border-violet-500/25 bg-violet-500/10 px-4 py-2.5 text-xs font-semibold text-violet-400 transition hover:bg-violet-500/20"
+          >
+            <Shield className="h-3.5 w-3.5" />
+            Need privacy? Generate a one-time Shield address
+          </Link>
         </div>
       </section>
     </div>

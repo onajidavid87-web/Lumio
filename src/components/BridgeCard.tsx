@@ -666,7 +666,7 @@ export function BridgeCard() {
 
   return (
     <div className="mx-auto w-full max-w-xl space-y-6">
-      {/* Crisp Xebra-inspired editorial header */}
+      {/* Editorial header */}
       <div className="flex flex-wrap items-end justify-between gap-3 px-1">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-[#F8FAFC] sm:text-3xl">
@@ -727,7 +727,7 @@ export function BridgeCard() {
                 </button>
               </div>
 
-              {/* Animated Xebra-style USDC stream + flip button */}
+              {/* Animated USDC stream + flip button */}
               <div className="flex flex-col items-center pt-5">
                 <button
                   type="button"
@@ -1445,7 +1445,7 @@ export function BridgeCard() {
         </section>
       )}
 
-      {/* Recent bridge transfers — Xebra-inspired history card */}
+      {/* Recent bridge transfers */}
       <section className="fintech-card rounded-3xl p-5">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-[#F8FAFC]">
@@ -1526,7 +1526,7 @@ export function BridgeCard() {
         )}
       </section>
 
-      {/* Burn, attest, mint — Xebra-inspired 3-step explainer */}
+      {/* Burn, attest, mint — 3-step explainer */}
       <section className="fintech-card rounded-3xl p-5">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-[#F8FAFC]">

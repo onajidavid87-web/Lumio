@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Sparkles,
 } from "lucide-react";
+import { usePrivacy } from "@/context/PrivacyContext";
 import { useWallet } from "@/context/WalletContext";
 import { getExplorerUrl } from "@/lib/network";
 import { AccountActivityItem, fetchAccountActivity } from "@/lib/stellar";
@@ -90,6 +91,7 @@ function ActivityIcon({ kind }: { kind: AccountActivityItem["kind"] }) {
 
 export function RecentActivityPanel() {
   const { address, isConnected, network, snapshot } = useWallet();
+  const { mask } = usePrivacy();
   const [items, setItems] = useState<AccountActivityItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -241,7 +243,7 @@ export function RecentActivityPanel() {
                       : "text-[#F8FAFC]"
                   }`}
                 >
-                  {item.amountLabel}
+                  {mask(item.amountLabel, "••••")}
                 </span>
                 <ExternalLink className="h-3.5 w-3.5 text-[#6B7280] opacity-70 transition group-hover:text-[#34D399] group-hover:opacity-100" />
               </div>

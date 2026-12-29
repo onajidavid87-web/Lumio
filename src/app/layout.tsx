@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { BottomNav } from "@/components/BottomNav";
+import { PrivacyProvider } from "@/context/PrivacyContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { ToastProvider } from "@/context/ToastContext";
 import { WalletProvider } from "@/context/WalletContext";
@@ -37,14 +38,16 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-[#06070B] text-[#F8FAFC] selection:bg-[#10B981]/25 selection:text-[#34D399]">
         <ThemeProvider>
-          <ToastProvider>
-            <WalletProvider>
-              {children}
-              <Suspense fallback={null}>
-                <BottomNav />
-              </Suspense>
-            </WalletProvider>
-          </ToastProvider>
+          <PrivacyProvider>
+            <ToastProvider>
+              <WalletProvider>
+                {children}
+                <Suspense fallback={null}>
+                  <BottomNav />
+                </Suspense>
+              </WalletProvider>
+            </ToastProvider>
+          </PrivacyProvider>
         </ThemeProvider>
       </body>
     </html>

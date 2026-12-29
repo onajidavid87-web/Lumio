@@ -3,7 +3,19 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, Copy, LogOut, Moon, Sun, User, Wallet } from "lucide-react";
+import {
+  Check,
+  Copy,
+  Eye,
+  EyeOff,
+  LogOut,
+  Moon,
+  Shield,
+  Sun,
+  User,
+  Wallet,
+} from "lucide-react";
+import { usePrivacy } from "@/context/PrivacyContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useWallet } from "@/context/WalletContext";
 import { formatShortAddress } from "@/lib/stellar";
@@ -20,6 +32,7 @@ export function Navbar() {
     openProfile,
   } = useWallet();
   const { theme, toggleTheme } = useTheme();
+  const { hideBalances, toggleHideBalances } = usePrivacy();
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -78,6 +91,37 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
+          <Link
+            href="/shield"
+            aria-label="Lumio Shield Stealth Receive"
+            title="Lumio Shield — One-time stealth receive"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.09] bg-[#0D0F16] text-violet-400 transition hover:border-violet-400/40 hover:text-violet-300 sm:h-9 sm:w-9"
+          >
+            <Shield className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+          </Link>
+
+          <button
+            type="button"
+            onClick={toggleHideBalances}
+            aria-label={hideBalances ? "Show balances" : "Hide balances"}
+            title={
+              hideBalances
+                ? "Show balances (shortcut: H)"
+                : "Hide balances (shortcut: H)"
+            }
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition sm:h-9 sm:w-9 ${
+              hideBalances
+                ? "border-violet-500/40 bg-violet-500/15 text-violet-400"
+                : "border-white/[0.09] bg-[#0D0F16] text-[#8E95A9] hover:border-white/20 hover:text-[#F8FAFC]"
+            }`}
+          >
+            {hideBalances ? (
+              <EyeOff className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            ) : (
+              <Eye className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            )}
+          </button>
+
           <button
             type="button"
             onClick={toggleTheme}

@@ -16,6 +16,7 @@ import {
 import { AnchorModal } from "@/components/AnchorModal";
 import { ReceiveModal } from "@/components/ReceiveModal";
 import { SendModal } from "@/components/SendModal";
+import { usePrivacy } from "@/context/PrivacyContext";
 import { useToast } from "@/context/ToastContext";
 import { useWallet } from "@/context/WalletContext";
 import {
@@ -45,6 +46,7 @@ export function AccountBanner() {
     fundTestnetAccount,
   } = useWallet();
   const { toast } = useToast();
+  const { mask } = usePrivacy();
 
   const [copied, setCopied] = useState(false);
   const [priceFeed, setPriceFeed] = useState<PriceFeed>({
@@ -137,18 +139,21 @@ export function AccountBanner() {
 
               {!isConnected || !address ? (
                 <p className="text-4xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums sm:text-5xl">
-                  $0.00
+                  {mask("$0.00", "••••••")}
                 </p>
               ) : isLoadingBalances && !snapshot ? (
                 <div className="h-12 w-52 animate-pulse rounded-xl bg-white/[0.06]" />
               ) : (
                 <div className="space-y-1">
                   <p className="text-4xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums sm:text-5xl">
-                    {formattedUsd}
+                    {mask(formattedUsd, "••••••")}
                   </p>
                   {reserves && (
                     <p className="font-mono text-xs text-[#8E95A9] tabular-nums">
-                      {formatStellarAmount(String(reserves.totalXlm))} XLM
+                      {mask(
+                        `${formatStellarAmount(String(reserves.totalXlm))} XLM`,
+                        "•••• XLM"
+                      )}
                     </p>
                   )}
                 </div>
@@ -175,13 +180,16 @@ export function AccountBanner() {
               <div>
                 <span className="text-[#8E95A9]">Available </span>
                 <span className="font-mono font-medium text-[#F8FAFC] tabular-nums">
-                  {formatStellarAmount(String(reserves.availableXlm))} XLM
+                  {mask(
+                    `${formatStellarAmount(String(reserves.availableXlm))} XLM`,
+                    "•••• XLM"
+                  )}
                 </span>
               </div>
               <div>
                 <span className="text-[#8E95A9]">Reserved </span>
                 <span className="font-mono font-medium text-[#F8FAFC] tabular-nums">
-                  {reserves.reservedXlm.toFixed(1)} XLM
+                  {mask(`${reserves.reservedXlm.toFixed(1)} XLM`, "••• XLM")}
                 </span>
               </div>
               <button
