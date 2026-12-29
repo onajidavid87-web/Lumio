@@ -13,11 +13,11 @@ import {
 
 const NAV_ITEMS = [
   { href: "/", label: "Wallet", icon: Wallet },
-  { href: "/markets", label: "Markets", icon: BarChart3 },
   { href: "/swap", label: "Swap", icon: ArrowLeftRight },
-  { href: "/trade", label: "Trade", icon: TrendingUp },
   { href: "/bridge", label: "Bridge", icon: Globe },
-  { href: "/pools", label: "Pools", icon: Droplets },
+  { href: "/trade", label: "Trade", icon: TrendingUp },
+  { href: "/markets", label: "Market", icon: BarChart3 },
+  { href: "/pools", label: "Pool", icon: Droplets },
 ];
 
 export function BottomNav() {
@@ -41,7 +41,7 @@ export function BottomNav() {
               href={item.href}
               className={`flex flex-col items-center justify-center gap-1 rounded-2xl px-1.5 py-2 text-[10px] font-semibold transition sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-4 sm:py-2.5 sm:text-xs ${
                 active
-                  ? "bg-[#10B981] text-[#041B11]"
+                  ? "lumio-silver-glass"
                   : "text-[#8E95A9] hover:bg-white/[0.04] hover:text-[#F8FAFC]"
               }`}
             >

@@ -65,7 +65,7 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
       >
         <div className="mb-5 flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#10B981]/15 text-[#10B981]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-500/15 text-violet-500 ring-1 ring-violet-500/30">
               <QrCode className="h-4 w-4" />
             </span>
             <div>

@@ -126,7 +126,7 @@ export function TrustlineForm({ onClose }: { onClose?: () => void }) {
   return (
     <section
       id="add-asset"
-      className="fintech-card w-full rounded-3xl p-5 sm:p-6"
+      className="fintech-hero lumio-fade-in w-full rounded-3xl p-5 sm:p-6"
     >
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
@@ -152,7 +152,7 @@ export function TrustlineForm({ onClose }: { onClose?: () => void }) {
         {/* One-tap USDC */}
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#1A1D28] p-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-base font-semibold text-[#F8FAFC] ring-1 ring-white/[0.12]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#2775CA]/15 text-base font-bold text-[#2775CA] ring-1 ring-[#2775CA]/35">
               $
             </div>
             <div>

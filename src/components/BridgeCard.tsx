@@ -727,27 +727,16 @@ export function BridgeCard() {
                 </button>
               </div>
 
-              {/* Animated USDC stream + flip button */}
+              {/* Flip chains button */}
               <div className="flex flex-col items-center pt-5">
                 <button
                   type="button"
                   onClick={handleFlipChains}
                   aria-label="Flip bridge direction"
                   title="Swap source and destination chains"
-                  className="group relative flex h-9 w-16 items-center justify-center rounded-full border border-white/[0.08] bg-[#0D0F16] transition hover:border-[#10B981]/45 sm:w-20"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.09] bg-[#0D0F16] text-[#8E95A9] transition hover:border-white/25 hover:text-[#F8FAFC]"
                 >
-                  <div className="lumio-token-stream flex items-center gap-1.5 overflow-hidden px-2 group-hover:opacity-0">
-                    {[0, 1, 2].map((i) => (
-                      <span
-                        key={i}
-                        style={{ animationDelay: `${i * 0.65}s` }}
-                        className="lumio-token-dot flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#10B981]/25 font-mono text-[9px] font-bold text-[#34D399]"
-                      >
-                        $
-                      </span>
-                    ))}
-                  </div>
-                  <ArrowLeftRight className="absolute h-3.5 w-3.5 text-[#34D399] opacity-0 transition group-hover:opacity-100" />
+                  <ArrowLeftRight className="h-4 w-4" />
                 </button>
               </div>
 

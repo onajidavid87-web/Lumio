@@ -258,11 +258,17 @@ export function AnchorModal({
     >
       <section
         onClick={(e) => e.stopPropagation()}
-        className="fintech-card w-full max-w-md rounded-3xl p-5 sm:p-6"
+        className="fintech-hero lumio-fade-in w-full max-w-md rounded-3xl p-5 sm:p-6"
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#10B981]/15 text-[#10B981]">
+            <span
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ring-1 ${
+                isDeposit
+                  ? "bg-emerald-500/15 text-emerald-500 ring-emerald-500/30"
+                  : "bg-amber-500/15 text-amber-500 ring-amber-500/30"
+              }`}
+            >
               {isDeposit ? (
                 <ArrowDownToLine className="h-4 w-4" />
               ) : (
