@@ -36,6 +36,11 @@ import {
 } from "@/lib/cctp";
 import { formatShortAddress, formatStellarAmount } from "@/lib/stellar";
 import {
+  EVM_TESTNET_CHAINS,
+  executeEvmDepositForBurn,
+  executeEvmReceiveMessage,
+} from "@/lib/cctp-evm";
+import {
   buildDepositForBurnXdr,
   buildUsdcApproveXdr,
   submitSorobanXdr,
@@ -45,12 +50,15 @@ import { USDC_TESTNET_OPTION, getAvailableBalanceForAsset } from "@/lib/swap";
 import { parseKitError, signTxWithWalletKit } from "@/lib/wallet-kit";
 
 interface ActiveBridgeProgress {
-  stage: "approving" | "burning" | "attesting" | "ready" | "error";
+  stage: "approving" | "burning" | "attesting" | "ready" | "minted" | "error";
   fromChainId: BridgeChainId;
   toChainId: BridgeChainId;
   amount: string;
   recipient: string;
   burnTxHash?: string;
+  burnExplorerUrl?: string;
+  mintTxHash?: string;
+  mintExplorerUrl?: string;
   attestation?: string;
   message?: string;
   pollCount: number;
@@ -128,8 +136,11 @@ export function BridgeCard() {
   // Claim / Attestation tab state
   const [claimSourceChain, setClaimSourceChain] =
     useState<BridgeChainId>("stellar");
+  const [claimDestChain, setClaimDestChain] = useState<BridgeChainId>("base");
   const [claimTxHash, setClaimTxHash] = useState("");
   const [isCheckingAttestation, setIsCheckingAttestation] = useState(false);
+  const [isMinting, setIsMinting] = useState(false);
+  const [claimMintUrl, setClaimMintUrl] = useState<string | null>(null);
   const [attestationResult, setAttestationResult] =
     useState<CctpAttestationResult | null>(null);
   const [claimError, setClaimError] = useState<string | null>(null);
@@ -484,9 +495,127 @@ export function BridgeCard() {
       return;
     }
 
+    // Reverse EVM Testnet -> Stellar (or EVM -> EVM) CCTP V2 burn via window.ethereum
+    if (fromChain.addressKind === "evm") {
+      if (network !== "testnet") {
+        setBridgeNotice(
+          "Switch to Testnet in the top bar to run live CCTP V2 EVM burns."
+        );
+        return;
+      }
+
+      const trimmedRecipient = recipient.trim();
+      setActiveBridge({
+        stage: "approving",
+        fromChainId,
+        toChainId,
+        amount,
+        recipient: trimmedRecipient,
+        pollCount: 0,
+      });
+
+      try {
+        const { txHash: burnTxHash, explorerUrl } =
+          await executeEvmDepositForBurn({
+            sourceChainId: fromChainId,
+            destinationChain: toChain,
+            amountUsdc: amount,
+            recipientAddress: trimmedRecipient,
+            onStage: (stage) =>
+              setActiveBridge((prev) => (prev ? { ...prev, stage } : null)),
+          });
+
+        setRecentTransfers(
+          saveRecentBridgeTransfer({
+            network,
+            fromChainId,
+            toChainId,
+            amount,
+            recipient: trimmedRecipient,
+            txHash: burnTxHash,
+            status: "pending",
+          })
+        );
+        setActiveBridge({
+          stage: "attesting",
+          fromChainId,
+          toChainId,
+          amount,
+          recipient: trimmedRecipient,
+          burnTxHash,
+          burnExplorerUrl: explorerUrl,
+          pollCount: 0,
+        });
+        toast(
+          `USDC burned on ${fromChain.name} — waiting for Circle Iris`,
+          "success"
+        );
+      } catch (err) {
+        setActiveBridge({
+          stage: "error",
+          fromChainId,
+          toChainId,
+          amount,
+          recipient: trimmedRecipient,
+          pollCount: 0,
+          error:
+            err instanceof Error
+              ? err.message
+              : `Could not complete ${fromChain.name} CCTP burn.`,
+        });
+      }
+      return;
+    }
+
     setBridgeNotice(
       `Ready for Circle CCTP burn (${amount} USDC from ${fromChain.name} Domain ${fromChain.cctpDomain} → ${toChain.name} Domain ${toChain.cctpDomain}). Once your source burn tx confirms, paste its hash in the Claim tab to fetch Circle's live Iris attestation.`
     );
+  };
+
+  const handleMintEvm = async (params: {
+    destinationChainId: BridgeChainId;
+    messageHex: string;
+    attestationHex: string;
+    fromActiveTracker?: boolean;
+  }) => {
+    setIsMinting(true);
+    setClaimError(null);
+    setClaimMintUrl(null);
+    try {
+      const { txHash, explorerUrl } = await executeEvmReceiveMessage({
+        destinationChainId: params.destinationChainId,
+        messageHex: params.messageHex,
+        attestationHex: params.attestationHex,
+      });
+      if (params.fromActiveTracker) {
+        setActiveBridge((prev) =>
+          prev
+            ? {
+                ...prev,
+                stage: "minted",
+                mintTxHash: txHash,
+                mintExplorerUrl: explorerUrl,
+              }
+            : null
+        );
+      } else {
+        setClaimMintUrl(explorerUrl);
+      }
+      toast(
+        `USDC mint submitted on ${getBridgeChain(params.destinationChainId).name}!`,
+        "success"
+      );
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Could not submit mint tx.";
+      if (params.fromActiveTracker) {
+        toast(msg, "error");
+      } else {
+        setClaimError(msg);
+      }
+    } finally {
+      setIsMinting(false);
+    }
   };
 
   const handleCheckAttestation = async (e: React.FormEvent) => {
@@ -922,9 +1051,11 @@ export function BridgeCard() {
                   <span className="font-semibold text-[#F8FAFC]">
                     {activeBridge.stage === "error"
                       ? "Bridge paused"
-                      : activeBridge.stage === "ready"
-                        ? "Attestation ready to mint"
-                        : "Live bridge progress"}
+                      : activeBridge.stage === "minted"
+                        ? "Native USDC minted!"
+                        : activeBridge.stage === "ready"
+                          ? "Attestation ready to mint"
+                          : "Live bridge progress"}
                   </span>
                   <button
                     type="button"
@@ -952,15 +1083,17 @@ export function BridgeCard() {
                         done:
                           activeBridge.stage === "burning" ||
                           activeBridge.stage === "attesting" ||
-                          activeBridge.stage === "ready",
+                          activeBridge.stage === "ready" ||
+                          activeBridge.stage === "minted",
                         active: activeBridge.stage === "approving",
                       },
                       {
                         key: "burn",
-                        label: "2. Burn USDC on Stellar CCTP",
+                        label: `2. Burn USDC on ${getBridgeChain(activeBridge.fromChainId).name} CCTP`,
                         done:
                           activeBridge.stage === "attesting" ||
-                          activeBridge.stage === "ready",
+                          activeBridge.stage === "ready" ||
+                          activeBridge.stage === "minted",
                         active: activeBridge.stage === "burning",
                       },
                       {
@@ -969,7 +1102,9 @@ export function BridgeCard() {
                           activeBridge.stage === "attesting"
                             ? `3. Circle Iris attesting (check #${activeBridge.pollCount + 1})`
                             : "3. Circle Iris attestation signed",
-                        done: activeBridge.stage === "ready",
+                        done:
+                          activeBridge.stage === "ready" ||
+                          activeBridge.stage === "minted",
                         active: activeBridge.stage === "attesting",
                       },
                     ].map((s) => (
@@ -996,7 +1131,10 @@ export function BridgeCard() {
                     {activeBridge.burnTxHash && (
                       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5">
                         <a
-                          href={`${getExplorerUrl(network)}/tx/${activeBridge.burnTxHash}`}
+                          href={
+                            activeBridge.burnExplorerUrl ??
+                            `${getExplorerUrl(network)}/tx/${activeBridge.burnTxHash}`
+                          }
                           target="_blank"
                           rel="noreferrer"
                           className="inline-flex items-center gap-1 font-mono text-[11px] text-[#34D399] hover:underline"
@@ -1006,8 +1144,47 @@ export function BridgeCard() {
                           <ExternalLink className="h-3 w-3" />
                         </a>
 
+                        {activeBridge.stage === "minted" &&
+                          activeBridge.mintExplorerUrl && (
+                            <a
+                              href={activeBridge.mintExplorerUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 rounded-full bg-[#10B981]/15 px-2.5 py-1 text-[11px] font-semibold text-[#34D399] ring-1 ring-[#10B981]/30 hover:underline"
+                            >
+                              View mint tx
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+
                         {activeBridge.stage === "ready" &&
-                          activeBridge.attestation && (
+                          activeBridge.attestation &&
+                          activeBridge.message &&
+                          EVM_TESTNET_CHAINS[activeBridge.toChainId] && (
+                            <button
+                              type="button"
+                              disabled={isMinting}
+                              onClick={() =>
+                                handleMintEvm({
+                                  destinationChainId: activeBridge.toChainId,
+                                  messageHex: activeBridge.message!,
+                                  attestationHex: activeBridge.attestation!,
+                                  fromActiveTracker: true,
+                                })
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-full bg-[#10B981] px-3 py-1 text-[11px] font-semibold text-[#041B11] disabled:opacity-50"
+                            >
+                              {isMinting && (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              )}
+                              Mint on{" "}
+                              {getBridgeChain(activeBridge.toChainId).name}
+                            </button>
+                          )}
+
+                        {activeBridge.stage === "ready" &&
+                          activeBridge.attestation &&
+                          !EVM_TESTNET_CHAINS[activeBridge.toChainId] && (
                             <button
                               type="button"
                               onClick={async () => {
@@ -1159,20 +1336,84 @@ export function BridgeCard() {
                 </div>
 
                 {attestationResult.attestation && (
-                  <button
-                    type="button"
-                    onClick={handleCopyAttestation}
-                    className="inline-flex w-full items-center justify-between rounded-xl border border-white/[0.08] bg-[#171A25] px-3 py-2 font-mono text-[11px] text-[#CBD5E1] hover:border-white/20"
-                  >
-                    <span className="truncate">
-                      {attestationResult.attestation.slice(0, 28)}...
-                    </span>
-                    {copiedAttestation ? (
-                      <Check className="h-3.5 w-3.5 shrink-0 text-[#10B981]" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5 shrink-0 text-[#8E95A9]" />
-                    )}
-                  </button>
+                  <div className="space-y-2.5">
+                    <button
+                      type="button"
+                      onClick={handleCopyAttestation}
+                      className="inline-flex w-full items-center justify-between rounded-xl border border-white/[0.08] bg-[#171A25] px-3 py-2 font-mono text-[11px] text-[#CBD5E1] hover:border-white/20"
+                    >
+                      <span className="truncate">
+                        {attestationResult.attestation.slice(0, 28)}...
+                      </span>
+                      {copiedAttestation ? (
+                        <Check className="h-3.5 w-3.5 shrink-0 text-[#10B981]" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5 shrink-0 text-[#8E95A9]" />
+                      )}
+                    </button>
+
+                    {attestationResult.status === "complete" &&
+                      attestationResult.message &&
+                      network === "testnet" && (
+                        <div className="space-y-2 rounded-xl border border-[#10B981]/20 bg-[#171A25] p-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-medium text-[#8E95A9]">
+                              Destination EVM chain
+                            </span>
+                            <div className="flex gap-1">
+                              {(["base", "ethereum", "arbitrum"] as const).map(
+                                (cid) => (
+                                  <button
+                                    key={cid}
+                                    type="button"
+                                    onClick={() => setClaimDestChain(cid)}
+                                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition ${
+                                      claimDestChain === cid
+                                        ? "bg-[#10B981] text-[#041B11]"
+                                        : "border border-white/[0.08] text-[#8E95A9] hover:text-[#F8FAFC]"
+                                    }`}
+                                  >
+                                    {getBridgeChain(cid).name}
+                                  </button>
+                                )
+                              )}
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={isMinting}
+                            onClick={() =>
+                              handleMintEvm({
+                                destinationChainId: claimDestChain,
+                                messageHex: attestationResult.message!,
+                                attestationHex: attestationResult.attestation!,
+                              })
+                            }
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#10B981] px-4 py-2 text-xs font-semibold text-[#041B11] transition hover:bg-[#34D399] disabled:opacity-50"
+                          >
+                            {isMinting && (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            )}
+                            {isMinting
+                              ? "Submitting mint tx..."
+                              : `Mint native USDC on ${getBridgeChain(claimDestChain).name}`}
+                          </button>
+
+                          {claimMintUrl && (
+                            <a
+                              href={claimMintUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#34D399] hover:underline"
+                            >
+                              Mint submitted — view on explorer
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                        </div>
+                      )}
+                  </div>
                 )}
 
                 <div className="border-t border-white/[0.06] pt-2.5 text-[11px] text-[#8E95A9]">
