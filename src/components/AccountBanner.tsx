@@ -8,6 +8,8 @@ import {
   Check,
   Copy,
   Droplets,
+  Eye,
+  EyeOff,
   QrCode,
   RefreshCw,
   Send,
@@ -46,7 +48,7 @@ export function AccountBanner() {
     fundTestnetAccount,
   } = useWallet();
   const { toast } = useToast();
-  const { mask } = usePrivacy();
+  const { hideBalances, toggleHideBalances, mask } = usePrivacy();
 
   const [copied, setCopied] = useState(false);
   const [priceFeed, setPriceFeed] = useState<PriceFeed>({
@@ -123,6 +125,27 @@ export function AccountBanner() {
                 <p className="text-sm font-medium text-[#8E95A9]">
                   Total balance
                 </p>
+                <button
+                  type="button"
+                  onClick={toggleHideBalances}
+                  aria-label={hideBalances ? "Show balances" : "Hide balances"}
+                  title={
+                    hideBalances
+                      ? "Show balances (shortcut: H)"
+                      : "Hide balances (shortcut: H)"
+                  }
+                  className={`inline-flex h-6 w-6 items-center justify-center rounded-full transition ${
+                    hideBalances
+                      ? "bg-violet-500/15 text-violet-400"
+                      : "text-[#8E95A9] hover:bg-white/[0.06] hover:text-[#F8FAFC]"
+                  }`}
+                >
+                  {hideBalances ? (
+                    <EyeOff className="h-3.5 w-3.5" />
+                  ) : (
+                    <Eye className="h-3.5 w-3.5" />
+                  )}
+                </button>
                 {priceFeed.xlmChange24h !== null && (
                   <span
                     className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums ${
