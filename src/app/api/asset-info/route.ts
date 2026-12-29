@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Horizon, StellarToml, StrKey } from "@stellar/stellar-sdk";
-import { TESTNET_HORIZON_URL } from "@/lib/stellar";
+import {
+  MAINNET_USDC_ISSUER,
+  StellarNetworkId,
+  TESTNET_USDC_ISSUER,
+  getHorizonUrl,
+} from "@/lib/network";
 import testnetToken from "@/lib/testnet-token.json";
 
 const CURATED_ISSUERS: Record<
@@ -12,10 +17,15 @@ const CURATED_ISSUERS: Record<
     name: testnetToken.name,
     orgName: "Lumio Testnet",
   },
-  "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5": {
+  [`USDC:${TESTNET_USDC_ISSUER}`]: {
     status: "verified",
     name: "USD Coin",
     orgName: "Circle (Testnet)",
+  },
+  [`USDC:${MAINNET_USDC_ISSUER}`]: {
+    status: "verified",
+    name: "USD Coin",
+    orgName: "Circle",
   },
 };
 
@@ -23,6 +33,9 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code")?.trim() ?? "";
   const issuer = searchParams.get("issuer")?.trim() ?? "";
+  const networkParam = searchParams.get("network");
+  const network: StellarNetworkId =
+    networkParam === "mainnet" ? "mainnet" : "testnet";
 
   if (!code || !/^[a-zA-Z0-9]{1,12}$/.test(code)) {
     return NextResponse.json({ error: "Invalid asset code" }, { status: 400 });
@@ -31,7 +44,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Invalid issuer key" }, { status: 400 });
   }
 
-  const server = new Horizon.Server(TESTNET_HORIZON_URL);
+  const server = new Horizon.Server(getHorizonUrl(network));
   const curated = CURATED_ISSUERS[`${code}:${issuer}`];
 
   let homeDomain: string | undefined;

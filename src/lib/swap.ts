@@ -1,10 +1,10 @@
 import {
   Asset,
   BASE_FEE,
-  Networks,
   Operation,
   TransactionBuilder,
 } from "@stellar/stellar-sdk";
+import { getNetworkPassphrase } from "@/lib/network";
 import {
   AccountSnapshot,
   calculateXlmReserves,
@@ -378,7 +378,7 @@ export async function buildSwapStrictSendXdr(params: {
 
   const tx = new TransactionBuilder(account, {
     fee,
-    networkPassphrase: Networks.TESTNET,
+    networkPassphrase: getNetworkPassphrase(),
   })
     .addOperation(
       Operation.pathPaymentStrictSend({
@@ -420,7 +420,7 @@ export async function buildSwapStrictReceiveXdr(params: {
 
   const tx = new TransactionBuilder(account, {
     fee,
-    networkPassphrase: Networks.TESTNET,
+    networkPassphrase: getNetworkPassphrase(),
   })
     .addOperation(
       Operation.pathPaymentStrictReceive({

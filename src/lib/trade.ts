@@ -2,10 +2,10 @@ import {
   Asset,
   BASE_FEE,
   Horizon,
-  Networks,
   Operation,
   TransactionBuilder,
 } from "@stellar/stellar-sdk";
+import { getNetworkPassphrase } from "@/lib/network";
 import {
   DEFAULT_MARKET_PAIR,
   MarketAsset,
@@ -493,7 +493,7 @@ export async function buildLimitOfferXdr(params: {
 
   const tx = new TransactionBuilder(account, {
     fee,
-    networkPassphrase: Networks.TESTNET,
+    networkPassphrase: getNetworkPassphrase(),
   })
     .addOperation(op)
     .setTimeout(60)
@@ -512,7 +512,7 @@ export async function buildCancelOfferXdr(params: {
 
   const tx = new TransactionBuilder(account, {
     fee,
-    networkPassphrase: Networks.TESTNET,
+    networkPassphrase: getNetworkPassphrase(),
   })
     .addOperation(
       Operation.manageSellOffer({

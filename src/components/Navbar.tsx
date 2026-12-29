@@ -9,6 +9,8 @@ import { formatShortAddress } from "@/lib/stellar";
 
 export function Navbar() {
   const {
+    network,
+    switchNetwork,
     address,
     isConnected,
     isConnecting,
@@ -28,24 +30,50 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#090A0F]/90 backdrop-blur-md">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-        <Link href="/" className="flex items-center gap-2.5">
-          <Image
-            src="/lumio-logo.jpg"
-            alt="Lumio logo"
-            width={36}
-            height={36}
-            priority
-            className="h-9 w-9 rounded-xl border border-white/[0.1] object-cover"
-          />
+        <div className="flex items-center gap-3">
+          <Link href="/" className="flex items-center gap-2.5">
+            <Image
+              src="/lumio-logo.jpg"
+              alt="Lumio logo"
+              width={36}
+              height={36}
+              priority
+              className="h-9 w-9 rounded-xl border border-white/[0.1] object-cover"
+            />
+            <span className="text-lg font-semibold tracking-tight text-[#F8FAFC]">
+              Lumio
+            </span>
+          </Link>
 
-          <span className="text-lg font-semibold tracking-tight text-[#F8FAFC]">
-            Lumio
-          </span>
-
-          <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-[#8E95A9]">
-            Testnet
-          </span>
-        </Link>
+          <div
+            role="group"
+            aria-label="Network selector"
+            className="inline-flex rounded-full border border-white/[0.08] bg-[#12141C] p-0.5 text-[11px] font-semibold"
+          >
+            <button
+              type="button"
+              onClick={() => switchNetwork("testnet")}
+              className={`rounded-full px-2.5 py-1 transition ${
+                network === "testnet"
+                  ? "bg-white/[0.12] text-[#F8FAFC]"
+                  : "text-[#8E95A9] hover:text-[#F8FAFC]"
+              }`}
+            >
+              Testnet
+            </button>
+            <button
+              type="button"
+              onClick={() => switchNetwork("mainnet")}
+              className={`rounded-full px-2.5 py-1 transition ${
+                network === "mainnet"
+                  ? "bg-[#10B981] text-[#041B11]"
+                  : "text-[#8E95A9] hover:text-[#F8FAFC]"
+              }`}
+            >
+              Mainnet
+            </button>
+          </div>
+        </div>
 
         <div className="flex items-center gap-2">
           {!isConnected || !address ? (

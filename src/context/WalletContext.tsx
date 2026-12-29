@@ -8,6 +8,11 @@ import React, {
   useState,
 } from "react";
 import {
+  StellarNetworkId,
+  readStoredNetwork,
+  setActiveNetwork,
+} from "@/lib/network";
+import {
   AccountSnapshot,
   extractStellarErrorMessage,
   fetchAccountSnapshot,
@@ -19,10 +24,13 @@ import {
   openProfileModal,
   openWalletModal,
   parseKitError,
+  setWalletKitNetwork,
   subscribeWalletEvents,
 } from "@/lib/wallet-kit";
 
 interface WalletContextValue {
+  network: StellarNetworkId;
+  switchNetwork: (next: StellarNetworkId) => Promise<void>;
   address: string | null;
   isConnected: boolean;
   isConnecting: boolean;
@@ -41,6 +49,7 @@ interface WalletContextValue {
 const WalletContext = createContext<WalletContextValue | undefined>(undefined);
 
 export function WalletProvider({ children }: { children: React.ReactNode }) {
+  const [network, setNetwork] = useState<StellarNetworkId>("testnet");
   const [address, setAddress] = useState<string | null>(null);
   const [isConnecting, setIsConnecting] = useState(false);
   const [walletError, setWalletError] = useState<string | null>(null);
@@ -67,7 +76,13 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     let mounted = true;
     let unsubscribe: (() => void) | undefined;
 
+    const stored = readStoredNetwork();
+    setActiveNetwork(stored);
+
     (async () => {
+      if (mounted && stored !== "testnet") {
+        setNetwork(stored);
+      }
       try {
         unsubscribe = await subscribeWalletEvents({
           onStateUpdated: (nextAddress) => {
@@ -119,7 +134,22 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, [address]);
+  }, [address, network]);
+
+  const switchNetwork = useCallback(
+    async (next: StellarNetworkId) => {
+      if (next === network) return;
+      setActiveNetwork(next);
+      setNetwork(next);
+      setSnapshot(null);
+      setBalancesError(null);
+      await setWalletKitNetwork(next).catch(() => {});
+      if (address) {
+        await loadBalances(address);
+      }
+    },
+    [network, address, loadBalances]
+  );
 
   const connect = useCallback(async () => {
     setIsConnecting(true);
@@ -161,7 +191,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   }, [address, loadBalances]);
 
   const fundTestnetAccount = useCallback(async () => {
-    if (!address) return;
+    if (!address || network !== "testnet") return;
     setIsFunding(true);
     setBalancesError(null);
     try {
@@ -169,16 +199,20 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       await loadBalances(address);
     } catch (err) {
       setBalancesError(
-        err instanceof Error ? err.message : "Failed to fund account via Friendbot."
+        err instanceof Error
+          ? err.message
+          : "Failed to fund account via Friendbot."
       );
     } finally {
       setIsFunding(false);
     }
-  }, [address, loadBalances]);
+  }, [address, network, loadBalances]);
 
   return (
     <WalletContext.Provider
       value={{
+        network,
+        switchNetwork,
         address,
         isConnected: Boolean(address),
         isConnecting,

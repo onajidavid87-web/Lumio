@@ -1,4 +1,5 @@
 import { Asset, StrKey } from "@stellar/stellar-sdk";
+import { getActiveNetwork } from "@/lib/network";
 import { getHorizonServer } from "@/lib/stellar";
 import testnetToken from "@/lib/testnet-token.json";
 
@@ -248,7 +249,7 @@ export async function fetchAssetVerification(
   }
 
   const res = await fetch(
-    `/api/asset-info?code=${encodeURIComponent(asset.code)}&issuer=${encodeURIComponent(asset.issuer)}`
+    `/api/asset-info?code=${encodeURIComponent(asset.code)}&issuer=${encodeURIComponent(asset.issuer)}&network=${getActiveNetwork()}`
   );
   if (!res.ok) {
     return {

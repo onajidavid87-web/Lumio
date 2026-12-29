@@ -4,10 +4,10 @@ import {
   Horizon,
   LiquidityPoolAsset,
   LiquidityPoolFeeV18,
-  Networks,
   Operation,
   TransactionBuilder,
 } from "@stellar/stellar-sdk";
+import { getNetworkPassphrase } from "@/lib/network";
 import {
   LUM_MARKET_ASSET,
   MarketAsset,
@@ -189,7 +189,7 @@ export async function buildDepositLiquidityXdr(params: {
 
   const builder = new TransactionBuilder(account, {
     fee,
-    networkPassphrase: Networks.TESTNET,
+    networkPassphrase: getNetworkPassphrase(),
   });
 
   if (!params.hasExistingPoolTrustline) {
@@ -236,7 +236,7 @@ export async function buildWithdrawLiquidityXdr(params: {
 
   const tx = new TransactionBuilder(account, {
     fee,
-    networkPassphrase: Networks.TESTNET,
+    networkPassphrase: getNetworkPassphrase(),
   })
     .addOperation(
       Operation.liquidityPoolWithdraw({

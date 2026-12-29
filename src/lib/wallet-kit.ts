@@ -1,6 +1,7 @@
 "use client";
 
 import type { KitEventStateUpdated } from "@creit.tech/stellar-wallets-kit/types";
+import { StellarNetworkId, getActiveNetwork } from "@/lib/network";
 
 let initialized = false;
 let initPromise: Promise<void> | null = null;
@@ -20,9 +21,10 @@ async function ensureKitInitialized() {
         import("@creit.tech/stellar-wallets-kit/types"),
       ]);
 
+    const active = getActiveNetwork();
     StellarWalletsKit.init({
       modules: defaultModules(),
-      network: Networks.TESTNET,
+      network: active === "mainnet" ? Networks.PUBLIC : Networks.TESTNET,
       authModal: {
         showInstallLabel: true,
       },
@@ -31,6 +33,19 @@ async function ensureKitInitialized() {
   })();
 
   return initPromise;
+}
+
+export async function setWalletKitNetwork(
+  network: StellarNetworkId
+): Promise<void> {
+  if (!initialized) return;
+  const [{ StellarWalletsKit }, { Networks }] = await Promise.all([
+    import("@creit.tech/stellar-wallets-kit/sdk"),
+    import("@creit.tech/stellar-wallets-kit/types"),
+  ]);
+  StellarWalletsKit.setNetwork(
+    network === "mainnet" ? Networks.PUBLIC : Networks.TESTNET
+  );
 }
 
 export async function openWalletModal(): Promise<string> {
@@ -73,7 +88,8 @@ export async function getConnectedAddress(): Promise<string | null> {
 
 export async function signTxWithWalletKit(
   xdr: string,
-  address: string
+  address: string,
+  networkOverride?: StellarNetworkId
 ): Promise<string> {
   await ensureKitInitialized();
   const [{ StellarWalletsKit }, { Networks }] = await Promise.all([
@@ -81,8 +97,12 @@ export async function signTxWithWalletKit(
     import("@creit.tech/stellar-wallets-kit/types"),
   ]);
 
+  const targetNetwork = networkOverride ?? getActiveNetwork();
+  const networkPassphrase =
+    targetNetwork === "mainnet" ? Networks.PUBLIC : Networks.TESTNET;
+
   const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
-    networkPassphrase: Networks.TESTNET,
+    networkPassphrase,
     address,
   });
 
@@ -117,12 +137,9 @@ export async function subscribeWalletEvents(handlers: {
     }
   );
 
-  const unsubDisconnect = StellarWalletsKit.on(
-    KitEventType.DISCONNECT,
-    () => {
-      handlers.onDisconnected?.();
-    }
-  );
+  const unsubDisconnect = StellarWalletsKit.on(KitEventType.DISCONNECT, () => {
+    handlers.onDisconnected?.();
+  });
 
   return () => {
     unsubState();

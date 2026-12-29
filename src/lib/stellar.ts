@@ -2,11 +2,15 @@ import {
   Asset,
   BASE_FEE,
   Horizon,
-  Networks,
   Operation,
   StrKey,
   TransactionBuilder,
 } from "@stellar/stellar-sdk";
+import {
+  StellarNetworkId,
+  getHorizonUrl,
+  getNetworkPassphrase,
+} from "@/lib/network";
 
 export const TESTNET_HORIZON_URL = "https://horizon-testnet.stellar.org";
 export const TESTNET_FRIENDBOT_URL = "https://friendbot.stellar.org";
@@ -56,8 +60,8 @@ export interface AccountSnapshot {
   balances: AccountBalanceItem[];
 }
 
-export function getHorizonServer(): Horizon.Server {
-  return new Horizon.Server(TESTNET_HORIZON_URL);
+export function getHorizonServer(network?: StellarNetworkId): Horizon.Server {
+  return new Horizon.Server(getHorizonUrl(network));
 }
 
 export function formatShortAddress(address: string, head = 6, tail = 6): string {
@@ -235,7 +239,7 @@ export async function buildChangeTrustXdr({
 
   const tx = new TransactionBuilder(account, {
     fee,
-    networkPassphrase: Networks.TESTNET,
+    networkPassphrase: getNetworkPassphrase(),
   })
     .addOperation(
       Operation.changeTrust({
@@ -256,7 +260,10 @@ export async function buildChangeTrustXdr({
  */
 export async function submitSignedXdr(signedTxXdr: string) {
   const server = getHorizonServer();
-  const transaction = TransactionBuilder.fromXDR(signedTxXdr, Networks.TESTNET);
+  const transaction = TransactionBuilder.fromXDR(
+    signedTxXdr,
+    getNetworkPassphrase()
+  );
   return server.submitTransaction(transaction);
 }
 
