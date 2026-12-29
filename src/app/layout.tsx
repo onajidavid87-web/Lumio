@@ -35,6 +35,14 @@ export const metadata: Metadata = {
   description:
     "Non-custodial Stellar wallet & exchange: live DEX order books, instant path-finding swaps, AMM pools, SEP-24 anchors, multichain Circle CCTP USDC bridge, and Lumio Shield stealth receive.",
   applicationName: "Lumio",
+  icons: {
+    icon: [
+      { url: "/lumio-logo.svg", type: "image/svg+xml" },
+      { url: "/lumio-logo.jpg", type: "image/jpeg" },
+    ],
+    shortcut: "/lumio-logo.svg",
+    apple: "/lumio-logo.jpg",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
