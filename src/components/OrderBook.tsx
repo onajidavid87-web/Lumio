@@ -1,15 +1,18 @@
 "use client";
 
+import { MarketPair } from "@/lib/markets";
 import { formatStellarAmount } from "@/lib/stellar";
 import { OrderbookSnapshot } from "@/lib/trade";
 
 interface OrderBookProps {
+  pair: MarketPair;
   orderbook: OrderbookSnapshot | null;
   isLoading: boolean;
   onSelectPrice: (price: string) => void;
 }
 
 export function OrderBook({
+  pair,
   orderbook,
   isLoading,
   onSelectPrice,
@@ -25,9 +28,9 @@ export function OrderBook({
       </div>
 
       <div className="grid grid-cols-3 pb-2 text-[11px] font-medium text-[#8E95A9]">
-        <span>Price (XLM)</span>
-        <span className="text-right">Size (LUM)</span>
-        <span className="text-right">Total (XLM)</span>
+        <span>Price ({pair.counter.code})</span>
+        <span className="text-right">Size ({pair.base.code})</span>
+        <span className="text-right">Total ({pair.counter.code})</span>
       </div>
 
       {isLoading && !orderbook ? (
@@ -41,7 +44,6 @@ export function OrderBook({
         </div>
       ) : (
         <div className="space-y-1">
-          {/* Asks (Sell orders) */}
           <div className="space-y-1">
             {asksReversed.length === 0 ? (
               <p className="py-3 text-center text-xs text-[#6B7280]">
@@ -64,21 +66,20 @@ export function OrderBook({
                     {ask.price.toFixed(4)}
                   </span>
                   <span className="relative text-right text-[#F8FAFC]">
-                    {formatStellarAmount(ask.amountLum.toFixed(2))}
+                    {formatStellarAmount(ask.amountBase.toFixed(2))}
                   </span>
                   <span className="relative text-right text-[#8E95A9]">
-                    {formatStellarAmount(ask.totalXlm.toFixed(2))}
+                    {formatStellarAmount(ask.totalCounter.toFixed(2))}
                   </span>
                 </button>
               ))
             )}
           </div>
 
-          {/* Spread divider */}
           <div className="my-2 flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#0D0F16] px-3 py-2 text-xs">
             <span className="font-mono font-semibold text-[#F8FAFC] tabular-nums">
               {orderbook?.midPrice !== null && orderbook?.midPrice !== undefined
-                ? `${orderbook.midPrice.toFixed(4)} XLM`
+                ? `${orderbook.midPrice.toFixed(4)} ${pair.counter.code}`
                 : "—"}
             </span>
             <span className="text-[11px] text-[#8E95A9] tabular-nums">
@@ -89,7 +90,6 @@ export function OrderBook({
             </span>
           </div>
 
-          {/* Bids (Buy orders) */}
           <div className="space-y-1">
             {bids.length === 0 ? (
               <p className="py-3 text-center text-xs text-[#6B7280]">
@@ -112,10 +112,10 @@ export function OrderBook({
                     {bid.price.toFixed(4)}
                   </span>
                   <span className="relative text-right text-[#F8FAFC]">
-                    {formatStellarAmount(bid.amountLum.toFixed(2))}
+                    {formatStellarAmount(bid.amountBase.toFixed(2))}
                   </span>
                   <span className="relative text-right text-[#8E95A9]">
-                    {formatStellarAmount(bid.totalXlm.toFixed(2))}
+                    {formatStellarAmount(bid.totalCounter.toFixed(2))}
                   </span>
                 </button>
               ))

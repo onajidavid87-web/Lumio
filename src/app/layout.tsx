@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
@@ -35,7 +36,9 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col bg-[#090A0F] text-[#F8FAFC] selection:bg-[#10B981]/25 selection:text-[#34D399]">
         <WalletProvider>
           {children}
-          <BottomNav />
+          <Suspense fallback={null}>
+            <BottomNav />
+          </Suspense>
         </WalletProvider>
       </body>
     </html>

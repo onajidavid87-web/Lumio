@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { MarketPair } from "@/lib/markets";
 import { ChartTimeframe, PricePoint } from "@/lib/trade";
 
 interface PriceChartProps {
+  pair: MarketPair;
   points: PricePoint[];
   timeframe: ChartTimeframe;
   onTimeframeChange: (tf: ChartTimeframe) => void;
@@ -14,6 +16,7 @@ interface PriceChartProps {
 const TIMEFRAMES: ChartTimeframe[] = ["5m", "15m", "1H"];
 
 export function PriceChart({
+  pair,
   points,
   timeframe,
   onTimeframeChange,
@@ -34,7 +37,6 @@ export function PriceChart({
     hoveredIdx !== null && points[hoveredIdx] ? points[hoveredIdx] : null;
   const displayPrice = activePoint ? activePoint.price : latestPrice;
 
-  // Build SVG path
   const width = 640;
   const height = 210;
   const padX = 12;
@@ -58,7 +60,9 @@ export function PriceChart({
   const linePath =
     coords.length >= 2
       ? coords
-          .map((c, i) => `${i === 0 ? "M" : "L"} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
+          .map(
+            (c, i) => `${i === 0 ? "M" : "L"} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`
+          )
           .join(" ")
       : "";
 
@@ -71,11 +75,15 @@ export function PriceChart({
     <section className="fintech-card rounded-3xl p-5 sm:p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-[#8E95A9]">LUM / XLM price</p>
+          <p className="text-xs font-medium text-[#8E95A9]">
+            {pair.label} price
+          </p>
           <div className="mt-1 flex items-baseline gap-2.5">
             <p className="font-mono text-2xl font-semibold text-[#F8FAFC] tabular-nums sm:text-3xl">
               {displayPrice !== null ? displayPrice.toFixed(4) : "—"}{" "}
-              <span className="text-sm font-medium text-[#8E95A9]">XLM</span>
+              <span className="text-sm font-medium text-[#8E95A9]">
+                {pair.counter.code}
+              </span>
             </p>
             {priceChangePct !== null && !activePoint && (
               <span
@@ -125,7 +133,7 @@ export function PriceChart({
           <div className="h-full w-full animate-pulse bg-white/[0.03]" />
         ) : coords.length === 0 ? (
           <div className="flex h-full items-center justify-center px-4 text-center text-xs text-[#8E95A9]">
-            No trade history yet for LUM / XLM. Place a trade to populate the
+            No trade history yet for {pair.label}. Place a trade to populate the
             chart.
           </div>
         ) : (
@@ -142,7 +150,6 @@ export function PriceChart({
               </linearGradient>
             </defs>
 
-            {/* Horizontal reference lines */}
             {[0.25, 0.5, 0.75].map((ratio) => (
               <line
                 key={ratio}
@@ -192,8 +199,12 @@ export function PriceChart({
 
       {points.length > 0 && (
         <div className="mt-3 flex items-center justify-between font-mono text-[11px] text-[#8E95A9] tabular-nums">
-          <span>Low {minP.toFixed(4)} XLM</span>
-          <span>High {maxP.toFixed(4)} XLM</span>
+          <span>
+            Low {minP.toFixed(4)} {pair.counter.code}
+          </span>
+          <span>
+            High {maxP.toFixed(4)} {pair.counter.code}
+          </span>
         </div>
       )}
     </section>

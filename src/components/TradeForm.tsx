@@ -10,6 +10,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { useWallet } from "@/context/WalletContext";
+import { MarketAsset, MarketPair } from "@/lib/markets";
 import {
   TESTNET_EXPLORER_URL,
   buildChangeTrustXdr,
@@ -18,20 +19,15 @@ import {
   submitSignedXdr,
 } from "@/lib/stellar";
 import {
-  LUM_TESTNET_OPTION,
-  NATIVE_XLM_OPTION,
+  SwapAssetOption,
   getAvailableBalanceForAsset,
   hasTrustlineForAsset,
 } from "@/lib/swap";
-import {
-  TRADE_BASE_CODE,
-  TRADE_BASE_ISSUER,
-  buildLimitOfferXdr,
-  extractTradeErrorMessage,
-} from "@/lib/trade";
+import { buildLimitOfferXdr, extractTradeErrorMessage } from "@/lib/trade";
 import { parseKitError, signTxWithWalletKit } from "@/lib/wallet-kit";
 
 interface TradeFormProps {
+  pair: MarketPair;
   price: string;
   onPriceChange: (value: string) => void;
   onOrderSubmitted: () => Promise<void>;
@@ -39,7 +35,18 @@ interface TradeFormProps {
 
 type OrderStage = "idle" | "building" | "signing" | "submitting";
 
+function toSwapOption(asset: MarketAsset): SwapAssetOption {
+  return {
+    id: asset.isNative ? "native" : `${asset.code}:${asset.issuer}`,
+    code: asset.code,
+    name: asset.name,
+    issuer: asset.issuer,
+    isNative: asset.isNative,
+  };
+}
+
 export function TradeForm({
+  pair,
   price,
   onPriceChange,
   onOrderSubmitted,
@@ -54,79 +61,86 @@ export function TradeForm({
   } = useWallet();
 
   const [side, setSide] = useState<"buy" | "sell">("buy");
-  const [amountLum, setAmountLum] = useState<string>("50");
+  const [amountBase, setAmountBase] = useState<string>("50");
   const [stage, setStage] = useState<OrderStage>("idle");
-  const [isAddingLum, setIsAddingLum] = useState<boolean>(false);
+  const [addingCode, setAddingCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<{
     text: string;
     hash: string;
   } | null>(null);
 
-  const availableXlm = useMemo(
-    () => getAvailableBalanceForAsset(snapshot, NATIVE_XLM_OPTION),
-    [snapshot]
+  const baseOpt = useMemo(() => toSwapOption(pair.base), [pair.base]);
+  const counterOpt = useMemo(() => toSwapOption(pair.counter), [pair.counter]);
+
+  const availableBase = useMemo(
+    () => getAvailableBalanceForAsset(snapshot, baseOpt),
+    [snapshot, baseOpt]
   );
-  const availableLum = useMemo(
-    () => getAvailableBalanceForAsset(snapshot, LUM_TESTNET_OPTION),
-    [snapshot]
+  const availableCounter = useMemo(
+    () => getAvailableBalanceForAsset(snapshot, counterOpt),
+    [snapshot, counterOpt]
   );
 
-  const missingLumTrustline = useMemo(() => {
-    if (!isConnected || !snapshot?.isFunded) return false;
-    return !hasTrustlineForAsset(snapshot, LUM_TESTNET_OPTION);
-  }, [isConnected, snapshot]);
+  const missingTrustAssets = useMemo(() => {
+    if (!isConnected || !snapshot?.isFunded) return [] as MarketAsset[];
+    const missing: MarketAsset[] = [];
+    if (!hasTrustlineForAsset(snapshot, baseOpt)) missing.push(pair.base);
+    if (!hasTrustlineForAsset(snapshot, counterOpt)) missing.push(pair.counter);
+    return missing;
+  }, [isConnected, snapshot, baseOpt, counterOpt, pair.base, pair.counter]);
 
   const numericPrice = Number(price);
-  const numericAmount = Number(amountLum);
+  const numericAmount = Number(amountBase);
   const validInputs =
     Number.isFinite(numericPrice) &&
     numericPrice > 0 &&
     Number.isFinite(numericAmount) &&
     numericAmount > 0;
 
-  const totalXlm = validInputs ? numericPrice * numericAmount : 0;
+  const totalCounter = validInputs ? numericPrice * numericAmount : 0;
 
   const isLowBalance = useMemo(() => {
     if (!isConnected || !snapshot?.isFunded || !validInputs) return false;
     if (side === "buy") {
-      return availableXlm === null || totalXlm > availableXlm;
+      return availableCounter === null || totalCounter > availableCounter;
     }
-    return availableLum === null || numericAmount > availableLum;
+    return availableBase === null || numericAmount > availableBase;
   }, [
     isConnected,
     snapshot,
     validInputs,
     side,
-    availableXlm,
-    availableLum,
-    totalXlm,
+    availableCounter,
+    availableBase,
+    totalCounter,
     numericAmount,
   ]);
 
   const handlePercent = (pct: number) => {
     if (!Number.isFinite(numericPrice) || numericPrice <= 0) return;
     if (side === "buy") {
-      if (!availableXlm || availableXlm <= 0) return;
-      const budget = Math.max(0, availableXlm - 0.6) * pct;
+      if (!availableCounter || availableCounter <= 0) return;
+      const reserveBuffer = pair.counter.isNative ? 0.6 : 0;
+      const budget = Math.max(0, availableCounter - reserveBuffer) * pct;
       const qty = budget / numericPrice;
-      setAmountLum(qty > 0 ? qty.toFixed(2).replace(/\.?0+$/, "") : "");
+      setAmountBase(qty > 0 ? qty.toFixed(2).replace(/\.?0+$/, "") : "");
     } else {
-      if (!availableLum || availableLum <= 0) return;
-      const qty = availableLum * pct;
-      setAmountLum(qty > 0 ? qty.toFixed(2).replace(/\.?0+$/, "") : "");
+      if (!availableBase || availableBase <= 0) return;
+      const qty = availableBase * pct;
+      setAmountBase(qty > 0 ? qty.toFixed(2).replace(/\.?0+$/, "") : "");
     }
   };
 
-  const handleAddLum = async () => {
-    if (!address) return;
-    setIsAddingLum(true);
+  const handleAddMissingAsset = async (asset: MarketAsset) => {
+    if (!address || !asset.issuer) return;
+    setAddingCode(asset.code);
     setError(null);
     try {
       const unsignedXdr = await buildChangeTrustXdr({
         accountAddress: address,
-        assetCode: TRADE_BASE_CODE,
-        issuer: TRADE_BASE_ISSUER,
+        assetCode: asset.code,
+        issuer: asset.issuer,
       });
       let signedXdr: string;
       try {
@@ -139,7 +153,7 @@ export function TradeForm({
     } catch (err) {
       setError(extractStellarErrorMessage(err));
     } finally {
-      setIsAddingLum(false);
+      setAddingCode(null);
     }
   };
 
@@ -154,9 +168,10 @@ export function TradeForm({
       setStage("building");
       const unsignedXdr = await buildLimitOfferXdr({
         accountAddress: address,
+        pair,
         side,
         price,
-        amountLum,
+        amountBase,
       });
 
       setStage("signing");
@@ -171,7 +186,7 @@ export function TradeForm({
       const result = await submitSignedXdr(signedXdr);
       await Promise.all([refreshBalances(), onOrderSubmitted()]);
       setSuccess({
-        text: `Limit ${side} placed: ${formatStellarAmount(amountLum)} ${TRADE_BASE_CODE} at ${numericPrice.toFixed(4)} XLM`,
+        text: `Limit ${side} placed: ${formatStellarAmount(amountBase)} ${pair.base.code} at ${numericPrice.toFixed(4)} ${pair.counter.code}`,
         hash: result.hash,
       });
     } catch (err) {
@@ -181,12 +196,12 @@ export function TradeForm({
     }
   };
 
-  const isBusy = stage !== "idle" || isAddingLum;
+  const isBusy = stage !== "idle" || addingCode !== null;
   const canSubmit =
     isConnected &&
     Boolean(snapshot?.isFunded) &&
     validInputs &&
-    !missingLumTrustline &&
+    missingTrustAssets.length === 0 &&
     !isLowBalance &&
     !isBusy;
 
@@ -215,7 +230,7 @@ export function TradeForm({
               : "text-[#8E95A9] hover:text-[#F8FAFC]"
           }`}
         >
-          Buy {TRADE_BASE_CODE}
+          Buy {pair.base.code}
         </button>
         <button
           type="button"
@@ -230,7 +245,7 @@ export function TradeForm({
               : "text-[#8E95A9] hover:text-[#F8FAFC]"
           }`}
         >
-          Sell {TRADE_BASE_CODE}
+          Sell {pair.base.code}
         </button>
       </div>
 
@@ -238,7 +253,9 @@ export function TradeForm({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-xs text-[#8E95A9]">
             <label htmlFor="limit-price">Limit price</label>
-            <span>XLM per {TRADE_BASE_CODE}</span>
+            <span>
+              {pair.counter.code} per {pair.base.code}
+            </span>
           </div>
           <input
             id="limit-price"
@@ -259,8 +276,8 @@ export function TradeForm({
               <span className="tabular-nums">
                 Available:{" "}
                 {side === "buy"
-                  ? `${formatStellarAmount(String(availableXlm ?? 0))} XLM`
-                  : `${formatStellarAmount(String(availableLum ?? 0))} ${TRADE_BASE_CODE}`}
+                  ? `${formatStellarAmount(String(availableCounter ?? 0))} ${pair.counter.code}`
+                  : `${formatStellarAmount(String(availableBase ?? 0))} ${pair.base.code}`}
               </span>
             )}
           </div>
@@ -269,14 +286,14 @@ export function TradeForm({
               id="limit-amount"
               type="text"
               inputMode="decimal"
-              value={amountLum}
-              onChange={(e) => setAmountLum(e.target.value)}
+              value={amountBase}
+              onChange={(e) => setAmountBase(e.target.value)}
               placeholder="0.00"
               required
               className="w-full rounded-2xl border border-white/[0.1] bg-[#1A1D28] px-4 py-2.5 pr-16 font-mono text-sm font-semibold text-[#F8FAFC] placeholder:text-[#555B6E] focus:border-[#10B981] focus:outline-none tabular-nums"
             />
             <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#8E95A9]">
-              {TRADE_BASE_CODE}
+              {pair.base.code}
             </span>
           </div>
 
@@ -299,36 +316,41 @@ export function TradeForm({
         <div className="flex items-center justify-between rounded-2xl border border-white/[0.07] bg-[#0D0F16] px-4 py-3 text-xs">
           <span className="text-[#8E95A9]">Total</span>
           <span className="font-mono font-semibold text-[#F8FAFC] tabular-nums">
-            {totalXlm > 0 ? formatStellarAmount(totalXlm.toFixed(4)) : "0.00"}{" "}
-            XLM
+            {totalCounter > 0
+              ? formatStellarAmount(totalCounter.toFixed(4))
+              : "0.00"}{" "}
+            {pair.counter.code}
           </span>
         </div>
 
-        {missingLumTrustline && (
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#10B981]/25 bg-[#10B981]/10 px-3.5 py-2.5 text-xs text-[#A7F3D0]">
-            <span>Add {TRADE_BASE_CODE} before trading.</span>
+        {missingTrustAssets.map((asset) => (
+          <div
+            key={`${asset.code}-${asset.issuer}`}
+            className="flex items-center justify-between gap-2 rounded-2xl border border-[#10B981]/25 bg-[#10B981]/10 px-3.5 py-2.5 text-xs text-[#A7F3D0]"
+          >
+            <span>Add {asset.code} before trading.</span>
             <button
               type="button"
-              onClick={handleAddLum}
-              disabled={isAddingLum}
+              onClick={() => handleAddMissingAsset(asset)}
+              disabled={addingCode !== null}
               className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#10B981] px-3 py-1 text-xs font-semibold text-[#041B11] transition hover:bg-[#34D399] disabled:opacity-60"
             >
-              {isAddingLum ? (
+              {addingCode === asset.code ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
               ) : (
                 <Plus className="h-3 w-3" />
               )}
-              Add {TRADE_BASE_CODE}
+              Add {asset.code}
             </button>
           </div>
-        )}
+        ))}
 
         {isLowBalance && (
           <div className="flex items-start gap-2 rounded-2xl border border-red-500/25 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-200">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
             <span>
-              Not enough {side === "buy" ? "XLM" : TRADE_BASE_CODE} balance for
-              this offer.
+              Not enough {side === "buy" ? pair.counter.code : pair.base.code}{" "}
+              balance for this offer.
             </span>
           </div>
         )}
@@ -386,9 +408,7 @@ export function TradeForm({
             }`}
           >
             {stage !== "idle" && <Loader2 className="h-4 w-4 animate-spin" />}
-            {side === "buy"
-              ? `Place buy offer`
-              : `Place sell offer`}
+            {side === "buy" ? "Place buy offer" : "Place sell offer"}
           </button>
         )}
       </form>

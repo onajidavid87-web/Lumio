@@ -5,24 +5,18 @@ import {
   Operation,
   TransactionBuilder,
 } from "@stellar/stellar-sdk";
+import {
+  DEFAULT_MARKET_PAIR,
+  MarketAsset,
+  MarketPair,
+  marketAssetToSdk,
+} from "@/lib/markets";
 import { getHorizonServer } from "@/lib/stellar";
-import testnetToken from "@/lib/testnet-token.json";
-
-export const TRADE_BASE_CODE = testnetToken.code;
-export const TRADE_BASE_ISSUER = testnetToken.issuer;
-export const TRADE_COUNTER_CODE = "XLM";
-
-export function getTradeAssets(): { base: Asset; counter: Asset } {
-  return {
-    base: new Asset(TRADE_BASE_CODE, TRADE_BASE_ISSUER),
-    counter: Asset.native(),
-  };
-}
 
 export interface OrderbookLevel {
   price: number;
-  amountLum: number;
-  totalXlm: number;
+  amountBase: number;
+  totalCounter: number;
   depthPercent: number;
 }
 
@@ -32,7 +26,7 @@ export interface OrderbookSnapshot {
   bestAsk: number | null;
   bestBid: number | null;
   midPrice: number | null;
-  spreadXlm: number | null;
+  spreadCounter: number | null;
   spreadPercent: number | null;
 }
 
@@ -40,8 +34,8 @@ export interface RecentTradeItem {
   id: string;
   timestamp: string;
   price: number;
-  amountLum: number;
-  totalXlm: number;
+  amountBase: number;
+  totalCounter: number;
   side: "buy" | "sell";
 }
 
@@ -52,15 +46,15 @@ export interface PricePoint {
   price: number;
   high: number;
   low: number;
-  volumeLum: number;
+  volumeBase: number;
 }
 
 export interface UserOpenOffer {
   id: string;
   side: "buy" | "sell";
   price: number;
-  amountLum: number;
-  totalXlm: number;
+  amountBase: number;
+  totalCounter: number;
   rawPrice: string;
   selling: { asset_type: string; asset_code?: string; asset_issuer?: string };
   buying: { asset_type: string; asset_code?: string; asset_issuer?: string };
@@ -77,44 +71,54 @@ function toAssetFromRecord(raw: {
   return new Asset(raw.asset_code, raw.asset_issuer);
 }
 
-export async function fetchOrderbook(): Promise<OrderbookSnapshot> {
+function matchesMarketAsset(
+  raw: { asset_type: string; asset_code?: string; asset_issuer?: string },
+  target: MarketAsset
+): boolean {
+  if (target.isNative) return raw.asset_type === "native";
+  return raw.asset_code === target.code && raw.asset_issuer === target.issuer;
+}
+
+export async function fetchOrderbook(
+  pair: MarketPair = DEFAULT_MARKET_PAIR
+): Promise<OrderbookSnapshot> {
   const server = getHorizonServer();
-  const { base, counter } = getTradeAssets();
+  const base = marketAssetToSdk(pair.base);
+  const counter = marketAssetToSdk(pair.counter);
   const book = await server.orderbook(base, counter).limit(10).call();
 
   const rawAsks = book.asks.slice(0, 8).map((a) => {
     const price = Number(a.price);
-    const amountLum = Number(a.amount);
+    const amountBase = Number(a.amount);
     return {
       price,
-      amountLum,
-      totalXlm: price * amountLum,
+      amountBase,
+      totalCounter: price * amountBase,
     };
   });
 
   const rawBids = book.bids.slice(0, 8).map((b) => {
     const price = Number(b.price);
-    // Horizon returns bid.amount in counter asset (XLM)
-    const totalXlm = Number(b.amount);
-    const amountLum = price > 0 ? totalXlm / price : 0;
+    const totalCounter = Number(b.amount);
+    const amountBase = price > 0 ? totalCounter / price : 0;
     return {
       price,
-      amountLum,
-      totalXlm,
+      amountBase,
+      totalCounter,
     };
   });
 
-  const maxAskLum = Math.max(1, ...rawAsks.map((a) => a.amountLum));
-  const maxBidLum = Math.max(1, ...rawBids.map((b) => b.amountLum));
+  const maxAsk = Math.max(1, ...rawAsks.map((a) => a.amountBase));
+  const maxBid = Math.max(1, ...rawBids.map((b) => b.amountBase));
 
   const asks: OrderbookLevel[] = rawAsks.map((a) => ({
     ...a,
-    depthPercent: Math.min(100, (a.amountLum / maxAskLum) * 100),
+    depthPercent: Math.min(100, (a.amountBase / maxAsk) * 100),
   }));
 
   const bids: OrderbookLevel[] = rawBids.map((b) => ({
     ...b,
-    depthPercent: Math.min(100, (b.amountLum / maxBidLum) * 100),
+    depthPercent: Math.min(100, (b.amountBase / maxBid) * 100),
   }));
 
   const bestAsk = asks[0]?.price ?? null;
@@ -123,11 +127,11 @@ export async function fetchOrderbook(): Promise<OrderbookSnapshot> {
     bestAsk !== null && bestBid !== null
       ? (bestAsk + bestBid) / 2
       : bestAsk ?? bestBid;
-  const spreadXlm =
+  const spreadCounter =
     bestAsk !== null && bestBid !== null ? Math.max(0, bestAsk - bestBid) : null;
   const spreadPercent =
-    spreadXlm !== null && midPrice && midPrice > 0
-      ? (spreadXlm / midPrice) * 100
+    spreadCounter !== null && midPrice && midPrice > 0
+      ? (spreadCounter / midPrice) * 100
       : null;
 
   return {
@@ -136,14 +140,17 @@ export async function fetchOrderbook(): Promise<OrderbookSnapshot> {
     bestAsk,
     bestBid,
     midPrice,
-    spreadXlm,
+    spreadCounter,
     spreadPercent,
   };
 }
 
-export async function fetchRecentTrades(): Promise<RecentTradeItem[]> {
+export async function fetchRecentTrades(
+  pair: MarketPair = DEFAULT_MARKET_PAIR
+): Promise<RecentTradeItem[]> {
   const server = getHorizonServer();
-  const { base, counter } = getTradeAssets();
+  const base = marketAssetToSdk(pair.base);
+  const counter = marketAssetToSdk(pair.counter);
   const page = await server
     .trades()
     .forAssetPair(base, counter)
@@ -154,25 +161,27 @@ export async function fetchRecentTrades(): Promise<RecentTradeItem[]> {
   return page.records.map((t) => {
     const price =
       t.price && t.price.d ? Number(t.price.n) / Number(t.price.d) : 0;
-    const amountLum = Number(t.base_amount) || 0;
-    const totalXlm = Number(t.counter_amount) || 0;
+    const amountBase = Number(t.base_amount) || 0;
+    const totalCounter = Number(t.counter_amount) || 0;
     return {
       id: t.id,
       timestamp: t.ledger_close_time,
       price,
-      amountLum,
-      totalXlm,
+      amountBase,
+      totalCounter,
       side: t.base_is_seller ? "buy" : "sell",
     };
   });
 }
 
 export async function fetchPriceHistory(
+  pair: MarketPair,
   timeframe: ChartTimeframe,
   fallbackTrades: RecentTradeItem[] = []
 ): Promise<PricePoint[]> {
   const server = getHorizonServer();
-  const { base, counter } = getTradeAssets();
+  const base = marketAssetToSdk(pair.base);
+  const counter = marketAssetToSdk(pair.counter);
 
   const now = Date.now();
   const config: Record<ChartTimeframe, { resolution: number; lookbackMs: number }> = {
@@ -195,7 +204,7 @@ export async function fetchPriceHistory(
       price: Number(r.close),
       high: Number(r.high),
       low: Number(r.low),
-      volumeLum: Number(r.base_volume),
+      volumeBase: Number(r.base_volume),
     }));
 
     if (candles.length >= 2) {
@@ -205,24 +214,22 @@ export async function fetchPriceHistory(
     // Fall back to recent trades below
   }
 
-  // Fallback to chronological recent trades if fewer than 2 buckets exist yet
   if (fallbackTrades.length > 0) {
-    return [...fallbackTrades]
-      .reverse()
-      .map((t) => ({
-        timestamp: new Date(t.timestamp).getTime(),
-        price: t.price,
-        high: t.price,
-        low: t.price,
-        volumeLum: t.amountLum,
-      }));
+    return [...fallbackTrades].reverse().map((t) => ({
+      timestamp: new Date(t.timestamp).getTime(),
+      price: t.price,
+      high: t.price,
+      low: t.price,
+      volumeBase: t.amountBase,
+    }));
   }
 
   return [];
 }
 
 export async function fetchUserOpenOffers(
-  accountAddress: string
+  accountAddress: string,
+  pair: MarketPair = DEFAULT_MARKET_PAIR
 ): Promise<UserOpenOffer[]> {
   const server = getHorizonServer();
   const page = await server
@@ -235,40 +242,35 @@ export async function fetchUserOpenOffers(
   const result: UserOpenOffer[] = [];
 
   for (const offer of page.records) {
-    const sellingIsLum =
-      offer.selling.asset_code === TRADE_BASE_CODE &&
-      offer.selling.asset_issuer === TRADE_BASE_ISSUER;
-    const buyingIsLum =
-      offer.buying.asset_code === TRADE_BASE_CODE &&
-      offer.buying.asset_issuer === TRADE_BASE_ISSUER;
-    const sellingIsXlm = offer.selling.asset_type === "native";
-    const buyingIsXlm = offer.buying.asset_type === "native";
+    const sellingBase = matchesMarketAsset(offer.selling, pair.base);
+    const buyingBase = matchesMarketAsset(offer.buying, pair.base);
+    const sellingCounter = matchesMarketAsset(offer.selling, pair.counter);
+    const buyingCounter = matchesMarketAsset(offer.buying, pair.counter);
 
-    if (sellingIsLum && buyingIsXlm) {
+    if (sellingBase && buyingCounter) {
       const price = Number(offer.price);
-      const amountLum = Number(offer.amount);
+      const amountBase = Number(offer.amount);
       result.push({
         id: String(offer.id),
         side: "sell",
         price,
-        amountLum,
-        totalXlm: price * amountLum,
+        amountBase,
+        totalCounter: price * amountBase,
         rawPrice: offer.price,
         selling: offer.selling,
         buying: offer.buying,
       });
-    } else if (sellingIsXlm && buyingIsLum) {
-      // Selling XLM for LUM -> offer.price is LUM per 1 XLM, so XLM/LUM = 1 / offer.price
+    } else if (sellingCounter && buyingBase) {
       const rawPriceNum = Number(offer.price);
-      const priceXlmPerLum = rawPriceNum > 0 ? 1 / rawPriceNum : 0;
-      const totalXlm = Number(offer.amount);
-      const amountLum = totalXlm * rawPriceNum;
+      const priceCounterPerBase = rawPriceNum > 0 ? 1 / rawPriceNum : 0;
+      const totalCounter = Number(offer.amount);
+      const amountBase = totalCounter * rawPriceNum;
       result.push({
         id: String(offer.id),
         side: "buy",
-        price: priceXlmPerLum,
-        amountLum,
-        totalXlm,
+        price: priceCounterPerBase,
+        amountBase,
+        totalCounter,
         rawPrice: offer.price,
         selling: offer.selling,
         buying: offer.buying,
@@ -295,12 +297,13 @@ async function getSafeFee(): Promise<string> {
 
 export async function buildLimitOfferXdr(params: {
   accountAddress: string;
+  pair: MarketPair;
   side: "buy" | "sell";
   price: string;
-  amountLum: string;
+  amountBase: string;
 }): Promise<string> {
   const numericPrice = Number(params.price);
-  const numericAmount = Number(params.amountLum);
+  const numericAmount = Number(params.amountBase);
   if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
     throw new Error("Enter a valid price greater than 0.");
   }
@@ -311,7 +314,8 @@ export async function buildLimitOfferXdr(params: {
   const server = getHorizonServer();
   const account = await server.loadAccount(params.accountAddress);
   const fee = await getSafeFee();
-  const { base, counter } = getTradeAssets();
+  const base = marketAssetToSdk(params.pair.base);
+  const counter = marketAssetToSdk(params.pair.counter);
 
   const op =
     params.side === "buy"
@@ -390,8 +394,11 @@ export function extractTradeErrorMessage(err: unknown): string {
     if (opCodes.includes("op_underfunded")) {
       return "Not enough balance to place this offer.";
     }
-    if (opCodes.includes("op_sell_no_trust") || opCodes.includes("op_buy_no_trust")) {
-      return "Add LUM to your wallet before placing this offer.";
+    if (
+      opCodes.includes("op_sell_no_trust") ||
+      opCodes.includes("op_buy_no_trust")
+    ) {
+      return "Add the asset to your wallet before placing this offer.";
     }
     if (opCodes.includes("op_cross_self")) {
       return "This offer would cross one of your own open offers. Cancel or adjust your price.";

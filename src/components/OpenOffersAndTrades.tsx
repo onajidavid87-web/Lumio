@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { useWallet } from "@/context/WalletContext";
+import { MarketPair } from "@/lib/markets";
 import {
   TESTNET_EXPLORER_URL,
   formatStellarAmount,
@@ -16,7 +17,6 @@ import {
 } from "@/lib/stellar";
 import {
   RecentTradeItem,
-  TRADE_BASE_CODE,
   UserOpenOffer,
   buildCancelOfferXdr,
   extractTradeErrorMessage,
@@ -24,6 +24,7 @@ import {
 import { parseKitError, signTxWithWalletKit } from "@/lib/wallet-kit";
 
 interface OpenOffersAndTradesProps {
+  pair: MarketPair;
   openOffers: UserOpenOffer[];
   recentTrades: RecentTradeItem[];
   isLoadingTrades: boolean;
@@ -32,6 +33,7 @@ interface OpenOffersAndTradesProps {
 }
 
 export function OpenOffersAndTrades({
+  pair,
   openOffers,
   recentTrades,
   isLoadingTrades,
@@ -133,8 +135,7 @@ export function OpenOffersAndTrades({
       {tab === "offers" ? (
         !isConnected ? (
           <div className="rounded-2xl border border-white/[0.06] bg-[#0D0F16] px-4 py-8 text-center text-xs text-[#8E95A9]">
-            Connect your wallet to see and cancel your open {TRADE_BASE_CODE} /
-            XLM offers.
+            Connect your wallet to see and cancel your open {pair.label} offers.
           </div>
         ) : isLoadingOffers && openOffers.length === 0 ? (
           <div className="space-y-2">
@@ -143,7 +144,7 @@ export function OpenOffersAndTrades({
           </div>
         ) : openOffers.length === 0 ? (
           <div className="rounded-2xl border border-white/[0.06] bg-[#0D0F16] px-4 py-8 text-center text-xs text-[#8E95A9]">
-            You have no open {TRADE_BASE_CODE} / XLM offers.
+            You have no open {pair.label} offers.
           </div>
         ) : (
           <div className="divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.06] bg-[#0D0F16]">
@@ -164,11 +165,13 @@ export function OpenOffersAndTrades({
                   </span>
                   <div>
                     <p className="font-mono font-semibold text-[#F8FAFC] tabular-nums">
-                      {formatStellarAmount(offer.amountLum.toFixed(2))}{" "}
-                      {TRADE_BASE_CODE} @ {offer.price.toFixed(4)} XLM
+                      {formatStellarAmount(offer.amountBase.toFixed(2))}{" "}
+                      {pair.base.code} @ {offer.price.toFixed(4)}{" "}
+                      {pair.counter.code}
                     </p>
                     <p className="font-mono text-[11px] text-[#8E95A9] tabular-nums">
-                      Total {formatStellarAmount(offer.totalXlm.toFixed(2))} XLM
+                      Total {formatStellarAmount(offer.totalCounter.toFixed(2))}{" "}
+                      {pair.counter.code}
                     </p>
                   </div>
                 </div>
@@ -197,19 +200,21 @@ export function OpenOffersAndTrades({
         </div>
       ) : recentTrades.length === 0 ? (
         <div className="rounded-2xl border border-white/[0.06] bg-[#0D0F16] px-4 py-8 text-center text-xs text-[#8E95A9]">
-          No recent trades for {TRADE_BASE_CODE} / XLM yet.
+          No recent trades for {pair.label} yet.
         </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-white/[0.06] bg-[#0D0F16]">
           <table className="w-full text-left font-mono text-xs tabular-nums">
             <thead>
               <tr className="border-b border-white/[0.06] text-[11px] text-[#8E95A9]">
-                <th className="px-4 py-2.5 font-sans font-medium">Price (XLM)</th>
-                <th className="px-4 py-2.5 text-right font-sans font-medium">
-                  Size ({TRADE_BASE_CODE})
+                <th className="px-4 py-2.5 font-sans font-medium">
+                  Price ({pair.counter.code})
                 </th>
                 <th className="px-4 py-2.5 text-right font-sans font-medium">
-                  Total (XLM)
+                  Size ({pair.base.code})
+                </th>
+                <th className="px-4 py-2.5 text-right font-sans font-medium">
+                  Total ({pair.counter.code})
                 </th>
                 <th className="px-4 py-2.5 text-right font-sans font-medium">
                   Time
@@ -227,10 +232,10 @@ export function OpenOffersAndTrades({
                     {trade.price.toFixed(4)}
                   </td>
                   <td className="px-4 py-2.5 text-right text-[#F8FAFC]">
-                    {formatStellarAmount(trade.amountLum.toFixed(2))}
+                    {formatStellarAmount(trade.amountBase.toFixed(2))}
                   </td>
                   <td className="px-4 py-2.5 text-right text-[#8E95A9]">
-                    {formatStellarAmount(trade.totalXlm.toFixed(2))}
+                    {formatStellarAmount(trade.totalCounter.toFixed(2))}
                   </td>
                   <td className="px-4 py-2.5 text-right text-[#6B7280]">
                     {new Date(trade.timestamp).toLocaleTimeString([], {
