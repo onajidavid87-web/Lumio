@@ -669,23 +669,13 @@ export function LandingPage() {
                   <Shield className="h-5 w-5" />
                 </div>
                 <h3 className="text-xl font-semibold tracking-tight text-[#F8FAFC]">
-                  Lumio Shield privacy
+                  Shield
                 </h3>
                 <p className="text-sm leading-relaxed text-[#8E95A9]">
                   Spin up a fresh one-time Stellar receive address in one tap so
                   senders never see your main portfolio, then sweep 100% of XLM
                   with an atomic account merge.
                 </p>
-
-                <div className="mt-4 rounded-2xl border border-white/[0.08] bg-[#12141C] px-3.5 py-3 font-mono text-xs text-[#8E95A9]">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#F8FAFC]">Stealth receive</span>
-                    <span className="text-[#10B981]">100% sweep</span>
-                  </div>
-                  <p className="mt-1.5 truncate text-[11px]">
-                    G...7K2M → atomic accountMerge → Main wallet
-                  </p>
-                </div>
               </div>
 
               <div className="mt-6 flex items-center justify-between border-t border-white/[0.08] pt-4">
