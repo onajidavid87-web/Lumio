@@ -14,7 +14,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { ChainLogo } from "@/components/CoinLogo";
+import { ChainLogo, CoinLogo } from "@/components/CoinLogo";
 import { TokenBadge, TokenSelectModal } from "@/components/TokenSelectModal";
 import { useToast } from "@/context/ToastContext";
 import { useWallet } from "@/context/WalletContext";
@@ -26,7 +26,11 @@ import {
   createEphemeralEscrowKeypair,
   saveSentEmailDrop,
 } from "@/lib/email-claim";
-import { getExplorerUrl } from "@/lib/network";
+import {
+  MAINNET_USDC_ISSUER,
+  TESTNET_USDC_ISSUER,
+  getExplorerUrl,
+} from "@/lib/network";
 import {
   buildPaymentXdr,
   extractStellarErrorMessage,
@@ -42,6 +46,28 @@ import {
 import { parseKitError, signTxWithWalletKit } from "@/lib/wallet-kit";
 
 type SendMode = "wallet" | "email";
+
+type EmailStablecoinCode = "USDC" | "USDT";
+
+const EMAIL_CHAIN_ASSETS: Record<
+  BridgeChainId,
+  { code: EmailStablecoinCode; name: string }[]
+> = {
+  stellar: [{ code: "USDC", name: "USD Coin" }],
+  base: [{ code: "USDC", name: "USD Coin" }],
+  ethereum: [
+    { code: "USDC", name: "USD Coin" },
+    { code: "USDT", name: "Tether USD" },
+  ],
+  arbitrum: [
+    { code: "USDC", name: "USD Coin" },
+    { code: "USDT", name: "Tether USD" },
+  ],
+  solana: [
+    { code: "USDC", name: "USD Coin" },
+    { code: "USDT", name: "Tether USD" },
+  ],
+};
 
 interface EmailSendSuccess {
   txHash: string;
@@ -78,6 +104,8 @@ export function SendModal({ onClose }: { onClose: () => void }) {
   const [senderName, setSenderName] = useState("");
   const [note, setNote] = useState("");
   const [chain, setChain] = useState<BridgeChainId>("stellar");
+  const [emailAssetCode, setEmailAssetCode] =
+    useState<EmailStablecoinCode>("USDC");
 
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -105,6 +133,34 @@ export function SendModal({ onClose }: { onClose: () => void }) {
     () => getAvailableBalanceForAsset(snapshot, activeAsset),
     [snapshot, activeAsset]
   );
+
+  const emailChainAssets = EMAIL_CHAIN_ASSETS[chain];
+  const effectiveEmailAsset = useMemo(
+    () =>
+      emailChainAssets.find((a) => a.code === emailAssetCode) ??
+      emailChainAssets[0],
+    [emailChainAssets, emailAssetCode]
+  );
+
+  const emailAssetIssuer = useMemo(() => {
+    if (effectiveEmailAsset.code === "USDC") {
+      return network === "mainnet" ? MAINNET_USDC_ISSUER : TESTNET_USDC_ISSUER;
+    }
+    const heldUsdt = snapshot?.balances.find(
+      (b) => b.assetCode.toUpperCase() === "USDT" && b.assetIssuer
+    );
+    return heldUsdt?.assetIssuer;
+  }, [effectiveEmailAsset.code, network, snapshot]);
+
+  const emailAssetAvailable = useMemo(() => {
+    if (!snapshot) return null;
+    const match = snapshot.balances.find(
+      (b) =>
+        b.assetCode.toUpperCase() === effectiveEmailAsset.code &&
+        (!emailAssetIssuer || b.assetIssuer === emailAssetIssuer)
+    );
+    return match ? Number(match.balance) || 0 : 0;
+  }, [snapshot, effectiveEmailAsset.code, emailAssetIssuer]);
 
   const destValid = destination.trim()
     ? isValidStellarIssuer(destination.trim())
@@ -166,13 +222,19 @@ export function SendModal({ onClose }: { onClose: () => void }) {
         throw new Error("Enter a valid recipient email address.");
       }
 
+      if (!emailAssetIssuer) {
+        throw new Error(
+          `Add a ${effectiveEmailAsset.code} balance on Stellar first, or switch asset to USDC.`
+        );
+      }
+
       const escrow = createEphemeralEscrowKeypair();
       const xdr = await buildFundEmailDropXdr({
         senderAddress: address,
         dropPublicKey: escrow.publicKey,
         amount: cleanAmount,
-        assetCode: activeAsset.code,
-        assetIssuer: activeAsset.isNative ? undefined : activeAsset.issuer,
+        assetCode: effectiveEmailAsset.code,
+        assetIssuer: emailAssetIssuer,
         network,
       });
 
@@ -194,8 +256,8 @@ export function SendModal({ onClose }: { onClose: () => void }) {
       const claimUrl = buildClaimUrl(origin, {
         s: escrow.secret,
         n: network,
-        a: activeAsset.code,
-        i: activeAsset.isNative ? undefined : activeAsset.issuer,
+        a: effectiveEmailAsset.code,
+        i: emailAssetIssuer,
         c: chain,
         amt: cleanAmount,
         from: cleanName,
@@ -207,7 +269,7 @@ export function SendModal({ onClose }: { onClose: () => void }) {
         recipientEmail: cleanEmail,
         senderName: cleanName,
         amount: cleanAmount,
-        assetCode: activeAsset.code,
+        assetCode: effectiveEmailAsset.code,
         note: cleanNote,
         claimUrl,
       });
@@ -224,7 +286,7 @@ export function SendModal({ onClose }: { onClose: () => void }) {
             recipientEmail: cleanEmail,
             senderName: cleanName,
             amount: cleanAmount,
-            assetCode: activeAsset.code,
+            assetCode: effectiveEmailAsset.code,
             chainLabel: chainConfig.name,
             note: cleanNote,
             claimUrl,
@@ -248,8 +310,8 @@ export function SendModal({ onClose }: { onClose: () => void }) {
         recipientEmail: cleanEmail,
         senderName: cleanName,
         amount: cleanAmount,
-        assetCode: activeAsset.code,
-        assetIssuer: activeAsset.isNative ? undefined : activeAsset.issuer,
+        assetCode: effectiveEmailAsset.code,
+        assetIssuer: emailAssetIssuer,
         chain,
         network,
         note: cleanNote,
@@ -270,7 +332,7 @@ export function SendModal({ onClose }: { onClose: () => void }) {
 
       toast(
         emailSent
-          ? `Emailed ${cleanAmount} ${activeAsset.code} to ${cleanEmail}`
+          ? `Emailed ${cleanAmount} ${effectiveEmailAsset.code} to ${cleanEmail}`
           : `Claim link created for ${cleanEmail}`,
         "success"
       );
@@ -657,69 +719,6 @@ export function SendModal({ onClose }: { onClose: () => void }) {
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-[#CBD5E1]">Asset</span>
-                    {available !== null && (
-                      <span className="font-mono text-[11px] text-[#8E95A9] tabular-nums">
-                        Available: {formatStellarAmount(available.toFixed(4))}{" "}
-                        {activeAsset.code}
-                      </span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowTokenPicker(true)}
-                    className="flex w-full items-center justify-between rounded-2xl border border-white/[0.1] bg-[#171A25] px-3.5 py-2.5 text-left transition hover:border-white/25"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <TokenBadge
-                        code={activeAsset.code}
-                        issuer={activeAsset.issuer}
-                        isNative={activeAsset.isNative}
-                        size="sm"
-                      />
-                      <span className="text-sm font-semibold text-[#F8FAFC]">
-                        {activeAsset.code}
-                      </span>
-                      <span className="text-xs text-[#8E95A9]">
-                        {activeAsset.name}
-                      </span>
-                    </div>
-                    <ChevronDown className="h-4 w-4 text-[#8E95A9]" />
-                  </button>
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <label
-                      htmlFor="email-amount"
-                      className="font-medium text-[#CBD5E1]"
-                    >
-                      Amount
-                    </label>
-                    <span className="text-[11px] text-[#8E95A9]">
-                      {activeAsset.isNative
-                        ? "Min 1.5 XLM"
-                        : "+1.6 XLM refundable reserve"}
-                    </span>
-                  </div>
-                  <input
-                    id="email-amount"
-                    name="lumio-transfer-amount"
-                    type="text"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    data-1p-ignore
-                    data-lpignore="true"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    placeholder={activeAsset.isNative ? "5.00" : "10.00"}
-                    required
-                    className="w-full rounded-2xl border border-white/[0.1] bg-[#0B0D14] px-3.5 py-2.5 font-mono text-sm font-semibold text-[#F8FAFC] placeholder:text-[#555B6E] focus:border-[#10B981] focus:outline-none tabular-nums"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
                   <span className="block text-xs font-medium text-[#CBD5E1]">
                     Claim chain
                   </span>
@@ -730,7 +729,15 @@ export function SendModal({ onClose }: { onClose: () => void }) {
                         <button
                           key={c.id}
                           type="button"
-                          onClick={() => setChain(c.id)}
+                          onClick={() => {
+                            setChain(c.id);
+                            const supported = EMAIL_CHAIN_ASSETS[c.id];
+                            if (
+                              !supported.some((a) => a.code === emailAssetCode)
+                            ) {
+                              setEmailAssetCode(supported[0].code);
+                            }
+                          }}
                           className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition ${
                             active
                               ? "border-[#10B981]/50 bg-[#10B981]/15 text-[#10B981]"
@@ -743,6 +750,78 @@ export function SendModal({ onClose }: { onClose: () => void }) {
                       );
                     })}
                   </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-[#CBD5E1]">Asset</span>
+                    {emailAssetAvailable !== null && (
+                      <span className="font-mono text-[11px] text-[#8E95A9] tabular-nums">
+                        Available:{" "}
+                        {formatStellarAmount(emailAssetAvailable.toFixed(2))}{" "}
+                        {effectiveEmailAsset.code}
+                      </span>
+                    )}
+                  </div>
+                  <div
+                    className={`grid gap-2 ${
+                      emailChainAssets.length > 1 ? "grid-cols-2" : "grid-cols-1"
+                    }`}
+                  >
+                    {emailChainAssets.map((opt) => {
+                      const selected = effectiveEmailAsset.code === opt.code;
+                      return (
+                        <button
+                          key={opt.code}
+                          type="button"
+                          onClick={() => setEmailAssetCode(opt.code)}
+                          className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left transition ${
+                            selected
+                              ? "border-[#10B981]/50 bg-[#10B981]/12"
+                              : "border-white/[0.1] bg-[#171A25] hover:border-white/25"
+                          }`}
+                        >
+                          <CoinLogo code={opt.code} size="sm" />
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-[#F8FAFC]">
+                              {opt.code}
+                            </p>
+                            <p className="truncate text-[11px] text-[#8E95A9]">
+                              {opt.name}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <label
+                      htmlFor="email-amount"
+                      className="font-medium text-[#CBD5E1]"
+                    >
+                      Amount
+                    </label>
+                    <span className="text-[11px] text-[#8E95A9]">
+                      +1.6 XLM refundable reserve
+                    </span>
+                  </div>
+                  <input
+                    id="email-amount"
+                    name="lumio-transfer-amount"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    data-1p-ignore
+                    data-lpignore="true"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder="10.00"
+                    required
+                    className="w-full rounded-2xl border border-white/[0.1] bg-[#0B0D14] px-3.5 py-2.5 font-mono text-sm font-semibold text-[#F8FAFC] placeholder:text-[#555B6E] focus:border-[#10B981] focus:outline-none tabular-nums"
+                  />
                 </div>
 
                 <div className="space-y-1.5">
@@ -782,7 +861,7 @@ export function SendModal({ onClose }: { onClose: () => void }) {
                   {isSending && <Loader2 className="h-4 w-4 animate-spin" />}
                   {isSending
                     ? "Creating email transfer..."
-                    : `Send ${amount || ""} ${activeAsset.code} via email`}
+                    : `Send ${amount || ""} ${effectiveEmailAsset.code} via email`}
                 </button>
               </form>
             )}

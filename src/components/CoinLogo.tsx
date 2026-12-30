@@ -34,6 +34,10 @@ const OFFICIAL_COIN_LOGOS: Record<string, LocalLogoConfig> = {
     src: "/logos/usdc.svg",
     alt: "USD Coin (USDC)",
   },
+  USDT: {
+    src: "/logos/usdt.png",
+    alt: "Tether USD (USDT)",
+  },
   AQUA: {
     src: "/logos/aqua.png",
     alt: "Aquarius (AQUA)",

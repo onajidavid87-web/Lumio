@@ -12,7 +12,7 @@ import {
   Globe,
   KeyRound,
   Layers,
-  Lock,
+  Mail,
   Moon,
   Shield,
   Sun,
@@ -23,12 +23,13 @@ import { ChainLogo, CoinLogo } from "@/components/CoinLogo";
 import { useTheme } from "@/context/ThemeContext";
 import { BridgeChainId } from "@/lib/cctp";
 
-type PreviewTab = "wallet" | "swap" | "bridge" | "shield";
+type PreviewTab = "wallet" | "swap" | "bridge" | "email" | "shield";
 
 const PREVIEW_TABS: { id: PreviewTab; label: string }[] = [
   { id: "wallet", label: "Wallet" },
   { id: "swap", label: "Swap" },
   { id: "bridge", label: "Bridge" },
+  { id: "email", label: "Email" },
   { id: "shield", label: "Shield" },
 ];
 
@@ -48,12 +49,12 @@ const ECOSYSTEM_CHAINS: { id: BridgeChainId; label: string }[] = [
 ];
 
 const SUPPORTED_WALLETS = [
-  "Freighter",
-  "Varial Mobile",
-  "WalletConnect v2",
-  "Lobstr",
-  "xBull",
-  "Albedo",
+  { name: "Freighter", logo: "/logos/wallets/freighter.png" },
+  { name: "Varial Mobile", logo: "/logos/wallets/varial.png" },
+  { name: "WalletConnect v2", logo: "/logos/wallets/walletconnect.png" },
+  { name: "Lobstr", logo: "/logos/wallets/lobstr.png" },
+  { name: "xBull", logo: "/logos/wallets/xbull.png" },
+  { name: "Albedo", logo: "/logos/wallets/albedo.png" },
 ];
 
 function InteractiveStage() {
@@ -315,6 +316,51 @@ function InteractiveStage() {
         </div>
       )}
 
+      {tab === "email" && (
+        <div className="space-y-3">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#171A25] p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Mail className="h-4 w-4 text-[#10B981]" />
+                <span className="text-sm font-semibold text-[#F8FAFC]">
+                  Send funds to any email
+                </span>
+              </div>
+              <span className="rounded-full bg-[#10B981]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#10B981]">
+                Claim link
+              </span>
+            </div>
+            <div className="mt-3 rounded-xl border border-white/[0.08] bg-[#12141C] p-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-[#8E95A9]">To</span>
+                <span className="font-mono text-[#F8FAFC]">
+                  friend@gmail.com
+                </span>
+              </div>
+              <div className="mt-2 flex items-center justify-between">
+                <span className="font-mono text-2xl font-semibold text-[#F8FAFC] tabular-nums">
+                  25.00
+                </span>
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#171A25] py-1 pl-1.5 pr-2.5 text-xs font-semibold text-[#F8FAFC]">
+                  <CoinLogo code="USDC" size="xs" />
+                  USDC
+                </div>
+              </div>
+              <p className="mt-2 text-xs italic text-[#8E95A9]">
+                &ldquo;Dinner last night — click to claim!&rdquo;
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-[#12141C] px-3.5 py-2.5 text-xs text-[#8E95A9]">
+            <span>Recipient claims with</span>
+            <span className="font-semibold text-[#F8FAFC]">
+              Any Stellar, EVM, or Solana wallet
+            </span>
+          </div>
+        </div>
+      )}
+
       {tab === "shield" && (
         <div className="space-y-3">
           <div className="rounded-2xl border border-white/[0.08] bg-[#171A25] p-4">
@@ -357,10 +403,12 @@ function InteractiveStage() {
           Interactive preview · Live on Mainnet & Testnet
         </span>
         <Link
-          href={tab === "wallet" ? "/wallet" : `/${tab}`}
+          href={tab === "wallet" || tab === "email" ? "/wallet" : `/${tab}`}
           className="inline-flex items-center gap-1 text-xs font-semibold text-[#10B981] transition hover:opacity-80"
         >
-          Open {tab.charAt(0).toUpperCase() + tab.slice(1)}
+          {tab === "email"
+            ? "Try Send to Email"
+            : `Open ${tab.charAt(0).toUpperCase() + tab.slice(1)}`}
           <ArrowUpRight className="h-3.5 w-3.5" />
         </Link>
       </div>
@@ -450,9 +498,9 @@ export function LandingPage() {
             </h1>
 
             <p className="max-w-lg text-base leading-relaxed text-[#8E95A9] sm:text-lg">
-              Manage balances, swap through Horizon path-finding, trade live DEX
-              order books, bridge native USDC across chains, and receive
-              privately — directly from your own wallet.
+              Manage balances, send USDC to any email with a claim link, swap
+              through Horizon path-finding, trade live DEX order books, bridge
+              across chains, and receive privately — directly from your wallet.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -790,6 +838,62 @@ export function LandingPage() {
               </div>
             </article>
           </div>
+
+          {/* Row 3: Send to Email full-width highlight */}
+          <article className="fintech-card rounded-[26px] p-6 sm:p-7">
+            <div className="grid items-center gap-6 lg:grid-cols-12">
+              <div className="min-w-0 space-y-3 lg:col-span-7">
+                <div className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#10B981]/12 text-[#10B981]">
+                  <Mail className="h-5 w-5" />
+                </div>
+                <h3 className="text-xl font-semibold tracking-tight text-[#F8FAFC]">
+                  Send crypto to any email address
+                </h3>
+                <p className="max-w-lg text-sm leading-relaxed text-[#8E95A9]">
+                  No wallet address needed. Enter a recipient&apos;s email,
+                  choose USDC or USDT for their preferred chain, add a personal
+                  note, and send a non-custodial claim link. They click the link
+                  in their inbox, connect any wallet, and claim on-chain.
+                </p>
+              </div>
+
+              <div className="min-w-0 space-y-3 lg:col-span-5">
+                <div className="rounded-2xl border border-white/[0.08] bg-[#12141C] p-4">
+                  <div className="flex items-center justify-between text-xs text-[#8E95A9]">
+                    <span>David sent you</span>
+                    <span className="font-mono text-[#10B981]">
+                      Ready to claim
+                    </span>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between">
+                    <span className="font-mono text-2xl font-semibold text-[#F8FAFC] tabular-nums">
+                      25.00 USDC
+                    </span>
+                    <div className="flex items-center -space-x-1.5">
+                      <CoinLogo code="USDC" size="xs" />
+                      <CoinLogo code="USDT" size="xs" />
+                    </div>
+                  </div>
+                  <p className="mt-2 text-xs text-[#8E95A9]">
+                    Connect Stellar, Base, Ethereum, Arbitrum, or Solana wallet
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-mono text-[#8E95A9]">
+                    Zero claim fee · Non-custodial
+                  </span>
+                  <Link
+                    href="/wallet"
+                    className="inline-flex items-center gap-1 font-semibold text-[#10B981] hover:opacity-80"
+                  >
+                    Try Send to Email
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </article>
         </section>
 
         {/* Non-custodial & Wallet Compatibility strip */}
@@ -813,11 +917,18 @@ export function LandingPage() {
             <div className="flex min-w-0 flex-wrap gap-2 lg:col-span-6 lg:justify-end">
               {SUPPORTED_WALLETS.map((wallet) => (
                 <span
-                  key={wallet}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-[#171A25] px-3.5 py-2 text-xs font-medium text-[#F8FAFC]"
+                  key={wallet.name}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/[0.09] bg-[#171A25] py-1.5 pl-2 pr-3.5 text-xs font-medium text-[#F8FAFC]"
                 >
-                  <Lock className="h-3 w-3 text-[#10B981]" />
-                  {wallet}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={wallet.logo}
+                    alt={`${wallet.name} logo`}
+                    className="h-5 w-5 shrink-0 rounded-full object-cover"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  {wallet.name}
                 </span>
               ))}
             </div>
