@@ -30,38 +30,43 @@ async function ensureKitInitialized() {
     const modules = [new FreighterModule(), ...defaultModules()];
 
     // Enable WalletConnect v2 (Reown) for direct mobile wallet deep-linking
-    // (LOBSTR Mobile, Freighter Mobile, xBull Mobile, Hana, etc.)
+    // (LOBSTR Mobile, Freighter/Varial Mobile, xBull Mobile, Scopuly, etc.)
     const wcProjectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID?.trim();
     if (wcProjectId) {
       try {
         const { WalletConnectModule, WalletConnectTargetChain } = await import(
           "@creit.tech/stellar-wallets-kit/modules/wallet-connect"
         );
-        modules.unshift(
-          new WalletConnectModule({
-            projectId: wcProjectId,
-            allowedChains: [
-              WalletConnectTargetChain.TESTNET,
-              WalletConnectTargetChain.PUBLIC,
-            ],
-            metadata: {
-              name: "Lumio",
-              description:
-                "Non-custodial Stellar Exchange, Swap, Bridge & Shield",
-              url:
+        const wcModule = new WalletConnectModule({
+          projectId: wcProjectId,
+          allowedChains: [
+            WalletConnectTargetChain.TESTNET,
+            WalletConnectTargetChain.PUBLIC,
+          ],
+          metadata: {
+            name: "Lumio",
+            description: "Non-custodial Stellar Exchange, Swap, Bridge & Shield",
+            url:
+              typeof window !== "undefined"
+                ? window.location.origin
+                : "https://lumio-linka12.vercel.app",
+            icons: [
+              `${
                 typeof window !== "undefined"
                   ? window.location.origin
-                  : "https://lumio-linka12.vercel.app",
-              icons: [
-                `${
-                  typeof window !== "undefined"
-                    ? window.location.origin
-                    : "https://lumio-linka12.vercel.app"
-                }/icon-192.png`,
-              ],
-            },
-          })
-        );
+                  : "https://lumio-linka12.vercel.app"
+              }/icon-192.png`,
+            ],
+          },
+        });
+        modules.unshift(wcModule);
+
+        // SignClient.init() runs asynchronously inside WalletConnectModule's
+        // constructor; wait briefly so isAvailable() is true before authModal opens.
+        for (let i = 0; i < 35; i++) {
+          if (await wcModule.isAvailable()) break;
+          await new Promise((r) => setTimeout(r, 100));
+        }
       } catch {
         // Fallback cleanly to built-in modules if WalletConnect fails to init
       }
