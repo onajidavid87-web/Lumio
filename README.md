@@ -3,7 +3,9 @@
   <h1>Lumio</h1>
   <p><strong>Non-custodial Stellar Exchange, Swap, Multichain USDC Bridge &amp; Privacy Shield</strong></p>
   <p>
-    <a href="https://lumio-linka12.vercel.app/"><strong>Live Demo → lumio-linka12.vercel.app</strong></a>
+    <a href="https://lumio-linka12.vercel.app/"><strong>Live App → lumio-linka12.vercel.app</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://lumio-linka12.vercel.app/demo"><strong>Interactive 24s HTML Demo → /demo</strong></a>
   </p>
   <p>Built with Next.js 16, TypeScript, Tailwind CSS v4, Stellar SDK, Horizon, Soroban RPC, SEP-24 &amp; Circle CCTP V2.</p>
 </div>
