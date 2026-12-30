@@ -14,24 +14,35 @@ async function ensureKitInitialized() {
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
-    const [
-      { StellarWalletsKit },
-      { defaultModules },
-      { FreighterModule },
-      { Networks },
-    ] = await Promise.all([
-      import("@creit.tech/stellar-wallets-kit/sdk"),
-      import("@creit.tech/stellar-wallets-kit/modules/utils"),
-      import("@creit.tech/stellar-wallets-kit/modules/freighter"),
-      import("@creit.tech/stellar-wallets-kit/types"),
-    ]);
+    const [{ StellarWalletsKit }, { defaultModules }, { Networks }] =
+      await Promise.all([
+        import("@creit.tech/stellar-wallets-kit/sdk"),
+        import("@creit.tech/stellar-wallets-kit/modules/utils"),
+        import("@creit.tech/stellar-wallets-kit/types"),
+      ]);
 
     const active = getActiveNetwork();
-    const modules = [new FreighterModule(), ...defaultModules()];
+    const modules = [...defaultModules()];
+
+    // Resolve WalletConnect / Reown Project ID from build env or runtime /api/config
+    let wcProjectId =
+      process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID?.trim() || "";
+    if (!wcProjectId) {
+      try {
+        const res = await fetch("/api/config", { cache: "no-store" });
+        if (res.ok) {
+          const cfg = (await res.json()) as {
+            walletConnectProjectId?: string;
+          };
+          wcProjectId = cfg.walletConnectProjectId?.trim() || "";
+        }
+      } catch {
+        // ignore config fetch error
+      }
+    }
 
     // Enable WalletConnect v2 (Reown) for direct mobile wallet deep-linking
     // (LOBSTR Mobile, Freighter/Varial Mobile, xBull Mobile, Scopuly, etc.)
-    const wcProjectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID?.trim();
     if (wcProjectId) {
       try {
         const { WalletConnectModule, WalletConnectTargetChain } = await import(
@@ -62,13 +73,13 @@ async function ensureKitInitialized() {
         modules.unshift(wcModule);
 
         // SignClient.init() runs asynchronously inside WalletConnectModule's
-        // constructor; wait briefly so isAvailable() is true before authModal opens.
-        for (let i = 0; i < 35; i++) {
+        // constructor; wait so isAvailable() is true before authModal opens.
+        for (let i = 0; i < 45; i++) {
           if (await wcModule.isAvailable()) break;
           await new Promise((r) => setTimeout(r, 100));
         }
-      } catch {
-        // Fallback cleanly to built-in modules if WalletConnect fails to init
+      } catch (err) {
+        console.warn("WalletConnect init failed:", err);
       }
     }
 
