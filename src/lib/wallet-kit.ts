@@ -5,6 +5,9 @@ import { StellarNetworkId, getActiveNetwork } from "@/lib/network";
 
 let initialized = false;
 let initPromise: Promise<void> | null = null;
+let wcModuleRef: {
+  wcParams?: { allowedChains?: string[] };
+} | null = null;
 
 async function ensureKitInitialized() {
   if (typeof window === "undefined") {
@@ -51,8 +54,9 @@ async function ensureKitInitialized() {
         const wcModule = new WalletConnectModule({
           projectId: wcProjectId,
           allowedChains: [
-            WalletConnectTargetChain.TESTNET,
-            WalletConnectTargetChain.PUBLIC,
+            active === "mainnet"
+              ? WalletConnectTargetChain.PUBLIC
+              : WalletConnectTargetChain.TESTNET,
           ],
           metadata: {
             name: "Lumio",
@@ -70,6 +74,7 @@ async function ensureKitInitialized() {
             ],
           },
         });
+        wcModuleRef = wcModule;
         modules.unshift(wcModule);
 
         // SignClient.init() runs asynchronously inside WalletConnectModule's
@@ -100,10 +105,19 @@ export async function setWalletKitNetwork(
   network: StellarNetworkId
 ): Promise<void> {
   if (!initialized) return;
-  const [{ StellarWalletsKit }, { Networks }] = await Promise.all([
-    import("@creit.tech/stellar-wallets-kit/sdk"),
-    import("@creit.tech/stellar-wallets-kit/types"),
-  ]);
+  const [{ StellarWalletsKit }, { Networks }, { WalletConnectTargetChain }] =
+    await Promise.all([
+      import("@creit.tech/stellar-wallets-kit/sdk"),
+      import("@creit.tech/stellar-wallets-kit/types"),
+      import("@creit.tech/stellar-wallets-kit/modules/wallet-connect"),
+    ]);
+  if (wcModuleRef?.wcParams) {
+    wcModuleRef.wcParams.allowedChains = [
+      network === "mainnet"
+        ? WalletConnectTargetChain.PUBLIC
+        : WalletConnectTargetChain.TESTNET,
+    ];
+  }
   StellarWalletsKit.setNetwork(
     network === "mainnet" ? Networks.PUBLIC : Networks.TESTNET
   );
@@ -170,13 +184,27 @@ export async function signTxWithWalletKit(
   return signedTxXdr;
 }
 
+function formatWalletConnectChainError(msg: string): string {
+  if (/chainId:stellar:testnet/i.test(msg)) {
+    return "Your WalletConnect session only approved Stellar Mainnet, not Testnet. Switch to Testnet and reconnect.";
+  }
+  if (/chainId:stellar:pubnet/i.test(msg)) {
+    return "Your WalletConnect session only approved Stellar Testnet, not Mainnet. Switch to Mainnet and reconnect.";
+  }
+  return msg;
+}
+
 export async function parseKitError(err: unknown): Promise<string> {
   try {
     const { parseError } = await import("@creit.tech/stellar-wallets-kit/sdk");
     const parsed = parseError(err);
-    return parsed?.message || "Wallet interaction was cancelled or failed.";
+    const raw =
+      parsed?.message ||
+      (err instanceof Error ? err.message : "") ||
+      "Wallet interaction was cancelled or failed.";
+    return formatWalletConnectChainError(raw);
   } catch {
-    if (err instanceof Error) return err.message;
+    if (err instanceof Error) return formatWalletConnectChainError(err.message);
     return "Wallet interaction was cancelled or failed.";
   }
 }

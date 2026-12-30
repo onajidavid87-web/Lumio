@@ -189,7 +189,7 @@ export function SendModal({ onClose }: { onClose: () => void }) {
 
       let signed: string;
       try {
-        signed = await signTxWithWalletKit(xdr, address);
+        signed = await signTxWithWalletKit(xdr, address, network);
       } catch (kitErr) {
         throw new Error(await parseKitError(kitErr));
       }
@@ -240,7 +240,7 @@ export function SendModal({ onClose }: { onClose: () => void }) {
 
       let signed: string;
       try {
-        signed = await signTxWithWalletKit(xdr, address);
+        signed = await signTxWithWalletKit(xdr, address, network);
       } catch (kitErr) {
         throw new Error(await parseKitError(kitErr));
       }
