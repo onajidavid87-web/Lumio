@@ -17,14 +17,16 @@ interface TokenSelectModalProps {
 
 export function TokenBadge({
   code,
+  issuer,
   isNative,
   size = "md",
 }: {
   code: string;
+  issuer?: string;
   isNative: boolean;
   size?: "sm" | "md";
 }) {
-  return <CoinLogo code={code} isNative={isNative} size={size} />;
+  return <CoinLogo code={code} issuer={issuer} isNative={isNative} size={size} />;
 }
 
 export function TokenSelectModal({
@@ -117,7 +119,11 @@ export function TokenSelectModal({
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <TokenBadge code={opt.code} isNative={opt.isNative} />
+                      <TokenBadge
+                        code={opt.code}
+                        issuer={opt.issuer}
+                        isNative={opt.isNative}
+                      />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className="text-sm font-semibold text-[#F8FAFC]">

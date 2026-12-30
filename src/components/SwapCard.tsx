@@ -535,6 +535,7 @@ export function SwapCard() {
             >
               <TokenBadge
                 code={fromAsset.code}
+                issuer={fromAsset.issuer}
                 isNative={fromAsset.isNative}
                 size="sm"
               />
@@ -612,6 +613,7 @@ export function SwapCard() {
             >
               <TokenBadge
                 code={toAsset.code}
+                issuer={toAsset.issuer}
                 isNative={toAsset.isNative}
                 size="sm"
               />

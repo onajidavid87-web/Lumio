@@ -163,6 +163,7 @@ export function SendModal({ onClose }: { onClose: () => void }) {
                 <div className="flex items-center gap-2.5">
                   <TokenBadge
                     code={activeAsset.code}
+                    issuer={activeAsset.issuer}
                     isNative={activeAsset.isNative}
                     size="sm"
                   />

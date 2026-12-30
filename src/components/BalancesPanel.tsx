@@ -23,8 +23,16 @@ import {
 } from "@/lib/stellar";
 import { parseKitError, signTxWithWalletKit } from "@/lib/wallet-kit";
 
-function AssetIcon({ code, isNative }: { code: string; isNative: boolean }) {
-  return <CoinLogo code={code} isNative={isNative} size="lg" />;
+function AssetIcon({
+  code,
+  issuer,
+  isNative,
+}: {
+  code: string;
+  issuer?: string;
+  isNative: boolean;
+}) {
+  return <CoinLogo code={code} issuer={issuer} isNative={isNative} size="lg" />;
 }
 
 function getAssetSubtitle(item: AccountBalanceItem): string {
@@ -226,6 +234,7 @@ export function BalancesPanel({
                 <div className="flex min-w-0 items-center gap-3">
                   <AssetIcon
                     code={item.assetCode}
+                    issuer={item.assetIssuer}
                     isNative={item.assetType === "native"}
                   />
 

@@ -25,12 +25,14 @@ import { parseKitError, signTxWithWalletKit } from "@/lib/wallet-kit";
 
 function ClaimAssetIcon({
   code,
+  issuer,
   isNative,
 }: {
   code: string;
+  issuer?: string;
   isNative: boolean;
 }) {
-  return <CoinLogo code={code} isNative={isNative} size="md" />;
+  return <CoinLogo code={code} issuer={issuer} isNative={isNative} size="md" />;
 }
 
 export function ClaimableBalancesPanel() {
@@ -195,6 +197,7 @@ export function ClaimableBalancesPanel() {
                 <div className="flex min-w-0 items-center gap-3">
                   <ClaimAssetIcon
                     code={item.assetCode}
+                    issuer={item.assetIssuer ?? undefined}
                     isNative={item.isNative}
                   />
                   <div className="min-w-0">

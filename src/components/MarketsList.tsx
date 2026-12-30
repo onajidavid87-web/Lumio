@@ -162,6 +162,7 @@ export function MarketsList() {
                   <div className="col-span-7 flex items-center gap-3 sm:col-span-4">
                     <CoinLogo
                       code={pair.base.code}
+                      issuer={pair.base.issuer}
                       isNative={pair.base.isNative}
                       size="lg"
                     />
