@@ -152,23 +152,30 @@ export function Navbar() {
             </button>
           ) : (
             <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+              {/* Mobile: tapping address pill opens Profile modal (copy, switch, disconnect) */}
+              <button
+                type="button"
+                onClick={openProfile}
+                title="Wallet details"
+                className="inline-flex items-center gap-1 rounded-full border border-white/[0.09] bg-[#0D0F16] px-2 py-1 font-mono text-[10px] text-[#F8FAFC] transition hover:border-white/20 sm:hidden"
+              >
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#10B981]" />
+                <span>{formatShortAddress(address, 2, 3)}</span>
+              </button>
+
+              {/* Desktop: address copy pill + Profile button */}
               <button
                 type="button"
                 onClick={handleCopy}
                 title="Copy wallet address"
-                className="inline-flex items-center gap-1 rounded-full border border-white/[0.09] bg-[#0D0F16] px-2 py-1 font-mono text-[11px] text-[#F8FAFC] transition hover:border-white/20 sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs"
+                className="hidden items-center gap-1.5 rounded-full border border-white/[0.09] bg-[#0D0F16] px-3 py-1.5 font-mono text-xs text-[#F8FAFC] transition hover:border-white/20 sm:inline-flex"
               >
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#10B981]" />
-                <span className="sm:hidden">
-                  {formatShortAddress(address, 3, 3)}
-                </span>
-                <span className="hidden sm:inline">
-                  {formatShortAddress(address, 4, 4)}
-                </span>
+                <span>{formatShortAddress(address, 4, 4)}</span>
                 {copied ? (
-                  <Check className="h-3 w-3 text-[#10B981] sm:h-3.5 sm:w-3.5" />
+                  <Check className="h-3.5 w-3.5 text-[#10B981]" />
                 ) : (
-                  <Copy className="hidden h-3.5 w-3.5 text-[#8E95A9] sm:inline" />
+                  <Copy className="h-3.5 w-3.5 text-[#8E95A9]" />
                 )}
               </button>
 
@@ -176,7 +183,7 @@ export function Navbar() {
                 type="button"
                 onClick={openProfile}
                 title="Wallet details"
-                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/[0.09] bg-[#0D0F16] text-[#8E95A9] transition hover:border-white/20 hover:text-[#F8FAFC] sm:h-8 sm:w-8"
+                className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/[0.09] bg-[#0D0F16] text-[#8E95A9] transition hover:border-white/20 hover:text-[#F8FAFC] sm:inline-flex"
               >
                 <User className="h-3.5 w-3.5" />
               </button>
