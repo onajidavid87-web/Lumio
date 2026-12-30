@@ -51,6 +51,7 @@ export function PoolsWorkspace() {
     address,
     isConnected,
     isConnecting,
+    network,
     snapshot,
     connect,
     refreshBalances,
@@ -75,7 +76,7 @@ export function PoolsWorkspace() {
   const loadPools = async () => {
     setIsLoading(true);
     try {
-      const list = await fetchTestnetPools();
+      const list = await fetchTestnetPools(network);
       setPools(list);
       if (list.length > 0 && !selectedPoolId) {
         setSelectedPoolId(list[0].id);
@@ -91,7 +92,10 @@ export function PoolsWorkspace() {
 
   useEffect(() => {
     let active = true;
-    fetchTestnetPools()
+    queueMicrotask(() => {
+      if (active) setIsLoading(true);
+    });
+    fetchTestnetPools(network)
       .then((list) => {
         if (!active) return;
         setPools(list);
@@ -101,6 +105,8 @@ export function PoolsWorkspace() {
             const ratio = list[0].reserveB / list[0].reserveA;
             setAmountB((10 * ratio).toFixed(4).replace(/\.?0+$/, ""));
           }
+        } else {
+          setSelectedPoolId(null);
         }
       })
       .finally(() => {
@@ -109,7 +115,7 @@ export function PoolsWorkspace() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [network]);
 
   const selectedPool = useMemo(
     () => pools.find((p) => p.id === selectedPoolId) ?? pools[0] ?? null,
@@ -300,7 +306,7 @@ export function PoolsWorkspace() {
         </div>
       ) : pools.length === 0 ? (
         <section className="fintech-card rounded-3xl p-8 text-center text-sm text-[#8E95A9]">
-          No Stellar Testnet liquidity pools found right now.
+          No Stellar {network === "mainnet" ? "Mainnet" : "Testnet"} liquidity pools found right now.
         </section>
       ) : (
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">

@@ -13,6 +13,7 @@ import { PriceChart } from "@/components/PriceChart";
 import { TradeForm } from "@/components/TradeForm";
 import {
   AssetVerificationInfo,
+  MAINNET_MARKET_PAIRS,
   MarketPair,
   fetchAssetVerification,
 } from "@/lib/markets";
@@ -31,9 +32,17 @@ import {
   streamRecentTrades,
 } from "@/lib/trade";
 
-export function TradeWorkspace({ pair }: { pair: MarketPair }) {
+export function TradeWorkspace({ pair: initialPair }: { pair: MarketPair }) {
   const router = useRouter();
-  const { address } = useWallet();
+  const { address, network } = useWallet();
+
+  // Never show Testnet-only LUM pair on Mainnet
+  const pair = useMemo(() => {
+    if (network === "mainnet" && initialPair.base.curatedStatus === "testnet") {
+      return MAINNET_MARKET_PAIRS[0];
+    }
+    return initialPair;
+  }, [network, initialPair]);
 
   const [timeframe, setTimeframe] = useState<ChartTimeframe>("5m");
   const [orderbook, setOrderbook] = useState<OrderbookSnapshot | null>(null);

@@ -13,8 +13,8 @@ import {
 } from "lucide-react";
 import { CoinLogo } from "@/components/CoinLogo";
 import { useWallet } from "@/context/WalletContext";
+import { getExplorerUrl, getUsdcIssuer } from "@/lib/network";
 import {
-  TESTNET_EXPLORER_URL,
   buildChangeTrustXdr,
   extractStellarErrorMessage,
   isValidStellarIssuer,
@@ -22,15 +22,15 @@ import {
 } from "@/lib/stellar";
 import { parseKitError, signTxWithWalletKit } from "@/lib/wallet-kit";
 
-const USDC_ASSET = {
-  code: "USDC",
-  issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
-};
-
 type SubmitStage = "idle" | "building" | "signing" | "submitting";
 
 export function TrustlineForm({ onClose }: { onClose?: () => void }) {
-  const { address, isConnected, snapshot, refreshBalances } = useWallet();
+  const { address, isConnected, network, snapshot, refreshBalances } =
+    useWallet();
+  const usdcAsset = useMemo(
+    () => ({ code: "USDC", issuer: getUsdcIssuer(network) }),
+    [network]
+  );
 
   const [showCustom, setShowCustom] = useState(false);
   const [assetCode, setAssetCode] = useState("");
@@ -50,10 +50,10 @@ export function TrustlineForm({ onClose }: { onClose?: () => void }) {
     return snapshot.balances.some(
       (b) =>
         b.assetType !== "native" &&
-        b.assetCode === USDC_ASSET.code &&
-        b.assetIssuer === USDC_ASSET.issuer
+        b.assetCode === usdcAsset.code &&
+        b.assetIssuer === usdcAsset.issuer
     );
-  }, [snapshot]);
+  }, [snapshot, usdcAsset]);
 
   const issuerState = useMemo(() => {
     const trimmed = issuer.trim();
@@ -103,7 +103,7 @@ export function TrustlineForm({ onClose }: { onClose?: () => void }) {
   };
 
   const handleOneTapUsdc = async () => {
-    await submitAddAsset(USDC_ASSET.code, USDC_ASSET.issuer);
+    await submitAddAsset(usdcAsset.code, usdcAsset.issuer);
   };
 
   const handleCustomSubmit = async (e: React.FormEvent) => {
@@ -118,7 +118,7 @@ export function TrustlineForm({ onClose }: { onClose?: () => void }) {
       case "signing":
         return `Approve adding ${activeAssetLabel} in your wallet...`;
       case "submitting":
-        return `Confirming ${activeAssetLabel} on Testnet...`;
+        return `Confirming ${activeAssetLabel} on ${network === "mainnet" ? "Mainnet" : "Testnet"}...`;
       default:
         return "";
     }
@@ -156,7 +156,9 @@ export function TrustlineForm({ onClose }: { onClose?: () => void }) {
             <CoinLogo code="USDC" size="lg" />
             <div>
               <p className="text-sm font-semibold text-[#F8FAFC]">USDC</p>
-              <p className="text-xs text-[#8E95A9]">USD Coin on Testnet</p>
+              <p className="text-xs text-[#8E95A9]">
+                USD Coin on {network === "mainnet" ? "Mainnet" : "Testnet"}
+              </p>
             </div>
           </div>
 
@@ -206,7 +208,7 @@ export function TrustlineForm({ onClose }: { onClose?: () => void }) {
               </span>
             </div>
             <a
-              href={`${TESTNET_EXPLORER_URL}/tx/${success.hash}`}
+              href={`${getExplorerUrl(network)}/tx/${success.hash}`}
               target="_blank"
               rel="noreferrer"
               className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#34D399] hover:underline"

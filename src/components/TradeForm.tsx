@@ -61,6 +61,7 @@ export function TradeForm({
     address,
     isConnected,
     isConnecting,
+    network,
     snapshot,
     connect,
     refreshBalances,
@@ -331,7 +332,7 @@ export function TradeForm({
       : stage === "signing"
         ? "Approve in your wallet..."
         : stage === "submitting"
-          ? "Confirming on Testnet..."
+          ? `Confirming on ${network === "mainnet" ? "Mainnet" : "Testnet"}...`
           : "";
 
   const spendLabel =

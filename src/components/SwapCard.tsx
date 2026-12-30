@@ -16,8 +16,8 @@ import {
 import { TokenBadge, TokenSelectModal } from "@/components/TokenSelectModal";
 import { useToast } from "@/context/ToastContext";
 import { useWallet } from "@/context/WalletContext";
+import { getExplorerUrl } from "@/lib/network";
 import {
-  TESTNET_EXPLORER_URL,
   buildChangeTrustXdr,
   extractStellarErrorMessage,
   formatStellarAmount,
@@ -28,6 +28,7 @@ import {
   NATIVE_XLM_OPTION,
   SwapDirectionMode,
   SwapRouteQuote,
+  USDC_MAINNET_OPTION,
   buildSwapAssetOptions,
   buildSwapStrictReceiveXdr,
   buildSwapStrictSendXdr,
@@ -50,15 +51,19 @@ export function SwapCard() {
     address,
     isConnected,
     isConnecting,
+    network,
     snapshot,
     connect,
     refreshBalances,
   } = useWallet();
 
   const assetOptions = useMemo(
-    () => buildSwapAssetOptions(snapshot),
-    [snapshot]
+    () => buildSwapAssetOptions(snapshot, network),
+    [snapshot, network]
   );
+
+  const defaultToOption =
+    network === "mainnet" ? USDC_MAINNET_OPTION : LUM_TESTNET_OPTION;
 
   const { toast } = useToast();
   const [tokenPickerSide, setTokenPickerSide] = useState<"from" | "to" | null>(
@@ -66,7 +71,7 @@ export function SwapCard() {
   );
 
   const [fromId, setFromId] = useState<string>(NATIVE_XLM_OPTION.id);
-  const [toId, setToId] = useState<string>(LUM_TESTNET_OPTION.id);
+  const [toId, setToId] = useState<string>(defaultToOption.id);
   const [mode, setMode] = useState<SwapDirectionMode>("strict-send");
   const [sendInput, setSendInput] = useState<string>("10");
   const [receiveInput, setReceiveInput] = useState<string>("");
@@ -90,13 +95,26 @@ export function SwapCard() {
     hash: string;
   } | null>(null);
 
+  useEffect(() => {
+    queueMicrotask(() => {
+      setFromId(NATIVE_XLM_OPTION.id);
+      setToId(
+        network === "mainnet" ? USDC_MAINNET_OPTION.id : LUM_TESTNET_OPTION.id
+      );
+      setQuote(null);
+      setQuoteChecked(false);
+      setQuoteError(null);
+      setSwapSuccess(null);
+    });
+  }, [network]);
+
   const fromAsset = useMemo(
     () => assetOptions.find((a) => a.id === fromId) ?? NATIVE_XLM_OPTION,
     [assetOptions, fromId]
   );
   const toAsset = useMemo(
-    () => assetOptions.find((a) => a.id === toId) ?? LUM_TESTNET_OPTION,
-    [assetOptions, toId]
+    () => assetOptions.find((a) => a.id === toId) ?? defaultToOption,
+    [assetOptions, toId, defaultToOption]
   );
 
   const availableFrom = useMemo(
@@ -363,7 +381,7 @@ export function SwapCard() {
       case "signing":
         return "Approve this swap in your wallet...";
       case "submitting":
-        return "Confirming swap on Testnet...";
+        return `Confirming swap on ${network === "mainnet" ? "Mainnet" : "Testnet"}...`;
       default:
         return "";
     }
@@ -668,7 +686,7 @@ export function SwapCard() {
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
             <span>
               High price impact ({priceImpact.toFixed(2)}%). Your trade is large
-              relative to available Testnet liquidity.
+              relative to available {network === "mainnet" ? "Mainnet" : "Testnet"} liquidity.
             </span>
           </div>
         )}
@@ -679,7 +697,10 @@ export function SwapCard() {
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#8E95A9]" />
             <span>
               No route found between {fromAsset.code} and {toAsset.code} for
-              this amount on Testnet. Try XLM ↔ LUM or a smaller amount.
+              this amount on {network === "mainnet" ? "Mainnet" : "Testnet"}.{" "}
+              {network === "mainnet"
+                ? "Try XLM ↔ USDC or a smaller amount."
+                : "Try XLM ↔ LUM or a smaller amount."}
             </span>
           </div>
         )}
@@ -761,7 +782,7 @@ export function SwapCard() {
               </div>
             </div>
             <a
-              href={`${TESTNET_EXPLORER_URL}/tx/${swapSuccess.hash}`}
+              href={`${getExplorerUrl(network)}/tx/${swapSuccess.hash}`}
               target="_blank"
               rel="noreferrer"
               className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#34D399] hover:underline"

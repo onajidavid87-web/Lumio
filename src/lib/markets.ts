@@ -1,5 +1,9 @@
 import { Asset, StrKey } from "@stellar/stellar-sdk";
-import { getActiveNetwork } from "@/lib/network";
+import {
+  MAINNET_USDC_ISSUER,
+  StellarNetworkId,
+  getActiveNetwork,
+} from "@/lib/network";
 import { getHorizonServer } from "@/lib/stellar";
 import testnetToken from "@/lib/testnet-token.json";
 
@@ -70,6 +74,38 @@ export const USDC_MARKET_ASSET: MarketAsset = {
   curatedStatus: "verified",
 };
 
+export const MAINNET_USDC_MARKET_ASSET: MarketAsset = {
+  code: "USDC",
+  name: "USD Coin",
+  issuer: MAINNET_USDC_ISSUER,
+  isNative: false,
+  curatedStatus: "verified",
+};
+
+export const MAINNET_AQUA_MARKET_ASSET: MarketAsset = {
+  code: "AQUA",
+  name: "Aquarius",
+  issuer: "GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA",
+  isNative: false,
+  curatedStatus: "verified",
+};
+
+export const MAINNET_YXLM_MARKET_ASSET: MarketAsset = {
+  code: "yXLM",
+  name: "Ultra Stellar yXLM",
+  issuer: "GARDNV3Q7YGT4AKSDF25LT32YSCCW4EV22Y2TV3I2PU2MMXJTEDL5T55",
+  isNative: false,
+  curatedStatus: "verified",
+};
+
+export const MAINNET_EURC_MARKET_ASSET: MarketAsset = {
+  code: "EURC",
+  name: "Euro Coin",
+  issuer: "GDHU6WRG4IEQXM5NZ4BMPKOXHW76MZM4Y2IEMFDVXBSDP6SJY4ITNPP2",
+  isNative: false,
+  curatedStatus: "verified",
+};
+
 export const DEFAULT_MARKET_PAIRS: MarketPair[] = [
   {
     slug: `${LUM_MARKET_ASSET.code}-XLM`,
@@ -90,6 +126,39 @@ export const DEFAULT_MARKET_PAIRS: MarketPair[] = [
     counter: USDC_MARKET_ASSET,
   },
 ];
+
+export const MAINNET_MARKET_PAIRS: MarketPair[] = [
+  {
+    slug: "USDC-XLM",
+    label: "USDC / XLM",
+    base: MAINNET_USDC_MARKET_ASSET,
+    counter: XLM_MARKET_ASSET,
+  },
+  {
+    slug: "AQUA-XLM",
+    label: "AQUA / XLM",
+    base: MAINNET_AQUA_MARKET_ASSET,
+    counter: XLM_MARKET_ASSET,
+  },
+  {
+    slug: "yXLM-XLM",
+    label: "yXLM / XLM",
+    base: MAINNET_YXLM_MARKET_ASSET,
+    counter: XLM_MARKET_ASSET,
+  },
+  {
+    slug: "EURC-USDC",
+    label: "EURC / USDC",
+    base: MAINNET_EURC_MARKET_ASSET,
+    counter: MAINNET_USDC_MARKET_ASSET,
+  },
+];
+
+export function getMarketPairs(
+  network: StellarNetworkId = getActiveNetwork()
+): MarketPair[] {
+  return network === "mainnet" ? MAINNET_MARKET_PAIRS : DEFAULT_MARKET_PAIRS;
+}
 
 export const DEFAULT_MARKET_PAIR = DEFAULT_MARKET_PAIRS[0];
 
@@ -113,9 +182,13 @@ export function buildCustomPairSlug(
  * Supports curated slugs (`LUM-XLM`, `USDC-XLM`, `LUM-USDC`) and custom slugs
  * (`CODE:ISSUER-XLM` or `CODE:ISSUER-USDC`).
  */
-export function parseMarketSlug(rawSlug: string): MarketPair | null {
+export function parseMarketSlug(
+  rawSlug: string,
+  network: StellarNetworkId = getActiveNetwork()
+): MarketPair | null {
   const decoded = decodeURIComponent(rawSlug).trim();
-  const curated = DEFAULT_MARKET_PAIRS.find(
+  const pairs = getMarketPairs(network);
+  const curated = pairs.find(
     (p) => p.slug.toLowerCase() === decoded.toLowerCase()
   );
   if (curated) return curated;
@@ -131,7 +204,11 @@ export function parseMarketSlug(rawSlug: string): MarketPair | null {
   if (!StrKey.isValidEd25519PublicKey(issuer)) return null;
 
   const counter =
-    counterKey === "USDC" ? USDC_MARKET_ASSET : XLM_MARKET_ASSET;
+    counterKey === "USDC"
+      ? network === "mainnet"
+        ? MAINNET_USDC_MARKET_ASSET
+        : USDC_MARKET_ASSET
+      : XLM_MARKET_ASSET;
 
   return {
     slug: `${code}:${issuer}-${counter.code}`,

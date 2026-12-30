@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Search, ShieldCheck, X } from "lucide-react";
-import { DEFAULT_MARKET_PAIRS, MarketPair } from "@/lib/markets";
+import { useWallet } from "@/context/WalletContext";
+import { MarketPair, getMarketPairs } from "@/lib/markets";
 
 interface MarketSelectModalProps {
   activeSlug: string;
@@ -16,6 +17,8 @@ export function MarketSelectModal({
   onSelect,
   onClose,
 }: MarketSelectModalProps) {
+  const { network } = useWallet();
+  const pairs = useMemo(() => getMarketPairs(network), [network]);
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -28,13 +31,13 @@ export function MarketSelectModal({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return DEFAULT_MARKET_PAIRS;
-    return DEFAULT_MARKET_PAIRS.filter(
+    if (!q) return pairs;
+    return pairs.filter(
       (p) =>
         p.label.toLowerCase().includes(q) ||
         p.base.name.toLowerCase().includes(q)
     );
-  }, [query]);
+  }, [query, pairs]);
 
   return (
     <div

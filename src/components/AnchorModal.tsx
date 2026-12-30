@@ -37,9 +37,10 @@ export function AnchorModal({
   flow: "deposit" | "withdraw";
   onClose: () => void;
 }) {
-  const { address, isConnected } = useWallet();
+  const { address, isConnected, network } = useWallet();
 
-  const defaultDomain = "testanchor.stellar.org";
+  const defaultDomain =
+    network === "mainnet" ? "anchor.mykobo.co" : "testanchor.stellar.org";
   const [domainInput, setDomainInput] = useState(defaultDomain);
   const [anchor, setAnchor] = useState<AnchorDiscovery | null>(null);
   const [isLoadingAnchor, setIsLoadingAnchor] = useState(false);

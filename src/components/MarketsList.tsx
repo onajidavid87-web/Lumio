@@ -12,16 +12,19 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { CoinLogo } from "@/components/CoinLogo";
+import { useWallet } from "@/context/WalletContext";
 import {
-  DEFAULT_MARKET_PAIRS,
   MarketTicker,
   buildCustomPairSlug,
   fetchMarketTicker,
+  getMarketPairs,
 } from "@/lib/markets";
 import { formatStellarAmount, isValidStellarIssuer } from "@/lib/stellar";
 
 export function MarketsList() {
   const router = useRouter();
+  const { network } = useWallet();
+  const activePairs = useMemo(() => getMarketPairs(network), [network]);
   const [query, setQuery] = useState("");
   const [tickers, setTickers] = useState<Record<string, MarketTicker>>({});
   const [isLoading, setIsLoading] = useState(true);
@@ -36,7 +39,7 @@ export function MarketsList() {
     setIsLoading(true);
     try {
       const results = await Promise.all(
-        DEFAULT_MARKET_PAIRS.map((pair) => fetchMarketTicker(pair))
+        activePairs.map((pair) => fetchMarketTicker(pair))
       );
       const next: Record<string, MarketTicker> = {};
       for (const r of results) {
@@ -50,7 +53,10 @@ export function MarketsList() {
 
   useEffect(() => {
     let active = true;
-    Promise.all(DEFAULT_MARKET_PAIRS.map((pair) => fetchMarketTicker(pair)))
+    queueMicrotask(() => {
+      if (active) setIsLoading(true);
+    });
+    Promise.all(activePairs.map((pair) => fetchMarketTicker(pair)))
       .then((results) => {
         if (!active) return;
         const next: Record<string, MarketTicker> = {};
@@ -63,18 +69,18 @@ export function MarketsList() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [activePairs]);
 
   const filteredPairs = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return DEFAULT_MARKET_PAIRS;
-    return DEFAULT_MARKET_PAIRS.filter(
+    if (!q) return activePairs;
+    return activePairs.filter(
       (p) =>
         p.label.toLowerCase().includes(q) ||
         p.base.name.toLowerCase().includes(q) ||
         p.base.code.toLowerCase().includes(q)
     );
-  }, [query]);
+  }, [query, activePairs]);
 
   const handleOpenCustomMarket = (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,7 +105,8 @@ export function MarketsList() {
         <div>
           <h1 className="text-xl font-semibold text-[#F8FAFC]">Markets</h1>
           <p className="text-xs text-[#8E95A9]">
-            Live Stellar Testnet pairs with SEP-1 verification
+            Live Stellar {network === "mainnet" ? "Mainnet" : "Testnet"} pairs
+            with SEP-1 verification
           </p>
         </div>
 
@@ -245,7 +252,7 @@ export function MarketsList() {
                 Open custom market
               </p>
               <p className="text-xs text-[#8E95A9]">
-                Trade any Stellar Testnet asset with live SEP-1 safety checks
+                Trade any Stellar {network === "mainnet" ? "Mainnet" : "Testnet"} asset with live SEP-1 safety checks
               </p>
             </div>
           </div>

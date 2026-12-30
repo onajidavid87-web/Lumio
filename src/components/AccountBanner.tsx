@@ -107,7 +107,10 @@ export function AccountBanner() {
         xlmVal += bal * priceFeed.xlmUsd;
       } else if (line.assetCode.toUpperCase() === "USDC") {
         usdcVal += bal;
-      } else if (line.assetCode.toUpperCase() === "LUM") {
+      } else if (
+        network === "testnet" &&
+        line.assetCode.toUpperCase() === "LUM"
+      ) {
         lumVal += bal * 0.2 * priceFeed.xlmUsd;
       }
     }
@@ -127,7 +130,7 @@ export function AccountBanner() {
         color: s.color,
       }));
     return { portfolioUsd: total, allocation: segments };
-  }, [snapshot, priceFeed.xlmUsd]);
+  }, [snapshot, priceFeed.xlmUsd, network]);
 
   const formattedUsd = new Intl.NumberFormat("en-US", {
     style: "currency",

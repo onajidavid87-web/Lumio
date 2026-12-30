@@ -42,6 +42,7 @@ export function BalancesPanel({
   const {
     address,
     isConnected,
+    network,
     snapshot,
     isLoadingBalances,
     refreshBalances,
@@ -76,7 +77,8 @@ export function BalancesPanel({
     let usd: number | null = null;
     if (item.assetType === "native") usd = bal * xlmUsd;
     else if (item.assetCode.toUpperCase() === "USDC") usd = bal;
-    else if (item.assetCode.toUpperCase() === "LUM") usd = bal * 0.2 * xlmUsd;
+    else if (network === "testnet" && item.assetCode.toUpperCase() === "LUM")
+      usd = bal * 0.2 * xlmUsd;
     if (usd === null) return null;
     return new Intl.NumberFormat("en-US", {
       style: "currency",

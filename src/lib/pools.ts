@@ -7,9 +7,16 @@ import {
   Operation,
   TransactionBuilder,
 } from "@stellar/stellar-sdk";
-import { getNetworkPassphrase } from "@/lib/network";
+import {
+  StellarNetworkId,
+  getActiveNetwork,
+  getNetworkPassphrase,
+} from "@/lib/network";
 import {
   LUM_MARKET_ASSET,
+  MAINNET_AQUA_MARKET_ASSET,
+  MAINNET_USDC_MARKET_ASSET,
+  MAINNET_YXLM_MARKET_ASSET,
   MarketAsset,
   USDC_MARKET_ASSET,
   XLM_MARKET_ASSET,
@@ -37,6 +44,11 @@ export interface UserPoolPosition {
   underlyingB: number;
 }
 
+const MAINNET_POOL_IDS = [
+  "a468d41d8e9b8f3c7209651608b74b7db7ac9952dcae0cdf24871d1d9c7b0088", // XLM / USDC
+  "59fa1dc57433dcfbd2db7319d26cb3da1f28f2d8095a3ec36ad4ef9cadb0013e", // XLM / AQUA
+];
+
 function parseReserveAsset(assetStr: string): MarketAsset {
   if (assetStr === "native") return XLM_MARKET_ASSET;
   const [code, issuer] = assetStr.split(":");
@@ -45,6 +57,24 @@ function parseReserveAsset(assetStr: string): MarketAsset {
   }
   if (code === USDC_MARKET_ASSET.code && issuer === USDC_MARKET_ASSET.issuer) {
     return USDC_MARKET_ASSET;
+  }
+  if (
+    code === MAINNET_USDC_MARKET_ASSET.code &&
+    issuer === MAINNET_USDC_MARKET_ASSET.issuer
+  ) {
+    return MAINNET_USDC_MARKET_ASSET;
+  }
+  if (
+    code === MAINNET_AQUA_MARKET_ASSET.code &&
+    issuer === MAINNET_AQUA_MARKET_ASSET.issuer
+  ) {
+    return MAINNET_AQUA_MARKET_ASSET;
+  }
+  if (
+    code === MAINNET_YXLM_MARKET_ASSET.code &&
+    issuer === MAINNET_YXLM_MARKET_ASSET.issuer
+  ) {
+    return MAINNET_YXLM_MARKET_ASSET;
   }
   return {
     code: code || "ASSET",
@@ -74,11 +104,31 @@ function normalizePoolRecord(
 }
 
 /**
- * Fetches curated Stellar Testnet AMM pools (XLM/LUM and XLM/USDC if available).
+ * Fetches curated Stellar AMM pools for the active network
+ * (Mainnet: XLM/USDC + XLM/AQUA; Testnet: XLM/LUM + XLM/USDC).
  */
-export async function fetchTestnetPools(): Promise<PoolOverview[]> {
+export async function fetchTestnetPools(
+  network: StellarNetworkId = getActiveNetwork()
+): Promise<PoolOverview[]> {
   const server = getHorizonServer();
   const results: PoolOverview[] = [];
+
+  if (network === "mainnet") {
+    const settled = await Promise.allSettled(
+      MAINNET_POOL_IDS.map((id) =>
+        server.liquidityPools().liquidityPoolId(id).call()
+      )
+    );
+    for (const res of settled) {
+      if (res.status === "fulfilled") {
+        const parsed = normalizePoolRecord(res.value);
+        if (parsed && !results.some((p) => p.id === parsed.id)) {
+          results.push(parsed);
+        }
+      }
+    }
+    return results;
+  }
 
   const [lumPoolRes, usdcPoolsRes] = await Promise.allSettled([
     server.liquidityPools().liquidityPoolId(testnetToken.poolId).call(),

@@ -4,7 +4,12 @@ import {
   Operation,
   TransactionBuilder,
 } from "@stellar/stellar-sdk";
-import { getNetworkPassphrase } from "@/lib/network";
+import {
+  MAINNET_USDC_ISSUER,
+  StellarNetworkId,
+  getActiveNetwork,
+  getNetworkPassphrase,
+} from "@/lib/network";
 import {
   AccountSnapshot,
   calculateXlmReserves,
@@ -61,17 +66,64 @@ export const USDC_TESTNET_OPTION: SwapAssetOption = {
   isNative: false,
 };
 
+export const USDC_MAINNET_OPTION: SwapAssetOption = {
+  id: `USDC:${MAINNET_USDC_ISSUER}`,
+  code: "USDC",
+  name: "USD Coin",
+  issuer: MAINNET_USDC_ISSUER,
+  isNative: false,
+};
+
+export const AQUA_MAINNET_OPTION: SwapAssetOption = {
+  id: "AQUA:GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA",
+  code: "AQUA",
+  name: "Aquarius",
+  issuer: "GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA",
+  isNative: false,
+};
+
+export const YXLM_MAINNET_OPTION: SwapAssetOption = {
+  id: "yXLM:GARDNV3Q7YGT4AKSDF25LT32YSCCW4EV22Y2TV3I2PU2MMXJTEDL5T55",
+  code: "yXLM",
+  name: "Ultra Stellar yXLM",
+  issuer: "GARDNV3Q7YGT4AKSDF25LT32YSCCW4EV22Y2TV3I2PU2MMXJTEDL5T55",
+  isNative: false,
+};
+
+export const EURC_MAINNET_OPTION: SwapAssetOption = {
+  id: "EURC:GDHU6WRG4IEQXM5NZ4BMPKOXHW76MZM4Y2IEMFDVXBSDP6SJY4ITNPP2",
+  code: "EURC",
+  name: "Euro Coin",
+  issuer: "GDHU6WRG4IEQXM5NZ4BMPKOXHW76MZM4Y2IEMFDVXBSDP6SJY4ITNPP2",
+  isNative: false,
+};
+
 export const DEFAULT_SWAP_ASSETS: SwapAssetOption[] = [
   NATIVE_XLM_OPTION,
   LUM_TESTNET_OPTION,
   USDC_TESTNET_OPTION,
 ];
 
+export const MAINNET_SWAP_ASSETS: SwapAssetOption[] = [
+  NATIVE_XLM_OPTION,
+  USDC_MAINNET_OPTION,
+  AQUA_MAINNET_OPTION,
+  YXLM_MAINNET_OPTION,
+  EURC_MAINNET_OPTION,
+];
+
+export function getDefaultSwapAssets(
+  network: StellarNetworkId = getActiveNetwork()
+): SwapAssetOption[] {
+  return network === "mainnet" ? MAINNET_SWAP_ASSETS : DEFAULT_SWAP_ASSETS;
+}
+
 export function buildSwapAssetOptions(
-  snapshot: AccountSnapshot | null
+  snapshot: AccountSnapshot | null,
+  network: StellarNetworkId = getActiveNetwork()
 ): SwapAssetOption[] {
   const byId = new Map<string, SwapAssetOption>();
-  for (const asset of DEFAULT_SWAP_ASSETS) {
+  for (const asset of getDefaultSwapAssets(network)) {
     byId.set(asset.id, asset);
   }
 
