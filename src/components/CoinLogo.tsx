@@ -41,6 +41,7 @@ const OFFICIAL_COIN_LOGOS: Record<string, LocalLogoConfig> = {
   YXLM: {
     src: "/logos/yxlm.png",
     alt: "Ultra Stellar yXLM",
+    bgClass: "ring-1 ring-white/20",
   },
   EURC: {
     src: "/logos/eurc.png",

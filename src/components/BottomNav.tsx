@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Wallet", icon: Wallet },
+  { href: "/wallet", label: "Wallet", icon: Wallet },
   { href: "/swap", label: "Swap", icon: ArrowLeftRight },
   { href: "/bridge", label: "Bridge", icon: Globe },
   { href: "/trade", label: "Trade", icon: TrendingUp },
@@ -23,6 +23,10 @@ const NAV_ITEMS = [
 export function BottomNav() {
   const pathname = usePathname();
 
+  if (pathname === "/" || pathname.startsWith("/claim")) {
+    return null;
+  }
+
   return (
     <nav
       aria-label="Primary navigation"
@@ -31,9 +35,7 @@ export function BottomNav() {
       <div className="lumio-nav-pill pointer-events-auto mx-auto grid max-w-xl grid-cols-6 gap-0.5 rounded-full border border-white/[0.1] bg-[#10131D]/85 p-1 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),0_16px_44px_-14px_rgba(0,0,0,0.85)] backdrop-blur-xl sm:flex sm:w-fit sm:items-center sm:gap-1 sm:p-1.5">
         {NAV_ITEMS.map((item) => {
           const active =
-            item.href === "/"
-              ? pathname === "/"
-              : pathname === item.href || pathname.startsWith(`${item.href}/`);
+            pathname === item.href || pathname.startsWith(`${item.href}/`);
           const Icon = item.icon;
           return (
             <Link
