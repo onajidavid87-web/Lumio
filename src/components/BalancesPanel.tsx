@@ -1,27 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  AlertCircle,
-  Check,
-  CheckCircle2,
-  Copy,
-  Loader2,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { Check, Copy, Loader2, Plus } from "lucide-react";
 import { CoinLogo } from "@/components/CoinLogo";
 import { usePrivacy } from "@/context/PrivacyContext";
 import { useWallet } from "@/context/WalletContext";
 import {
   AccountBalanceItem,
-  buildChangeTrustXdr,
-  extractStellarErrorMessage,
   formatShortAddress,
   formatStellarAmount,
-  submitSignedXdr,
 } from "@/lib/stellar";
-import { parseKitError, signTxWithWalletKit } from "@/lib/wallet-kit";
 
 function AssetIcon({
   code,
@@ -47,23 +35,12 @@ export function BalancesPanel({
 }: {
   onOpenAddAsset?: () => void;
 }) {
-  const {
-    address,
-    isConnected,
-    network,
-    snapshot,
-    isLoadingBalances,
-    refreshBalances,
-  } = useWallet();
+  const { address, isConnected, network, snapshot, isLoadingBalances } =
+    useWallet();
   const { mask } = usePrivacy();
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [removingId, setRemovingId] = useState<string | null>(null);
   const [xlmUsd, setXlmUsd] = useState<number>(0.25);
-  const [removeMessage, setRemoveMessage] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -102,41 +79,6 @@ export function BalancesPanel({
     setTimeout(() => setCopiedId(null), 1600);
   };
 
-  const handleRemoveAsset = async (item: AccountBalanceItem) => {
-    if (!address || !item.assetIssuer) return;
-    setRemovingId(item.id);
-    setRemoveMessage(null);
-    try {
-      const xdr = await buildChangeTrustXdr({
-        accountAddress: address,
-        assetCode: item.assetCode,
-        issuer: item.assetIssuer,
-        limit: "0",
-      });
-
-      let signedXdr: string;
-      try {
-        signedXdr = await signTxWithWalletKit(xdr, address);
-      } catch (kitErr) {
-        throw new Error(await parseKitError(kitErr));
-      }
-
-      await submitSignedXdr(signedXdr);
-      await refreshBalances();
-      setRemoveMessage({
-        type: "success",
-        text: `${item.assetCode} removed from your wallet.`,
-      });
-    } catch (err) {
-      setRemoveMessage({
-        type: "error",
-        text: extractStellarErrorMessage(err),
-      });
-    } finally {
-      setRemovingId(null);
-    }
-  };
-
   return (
     <section className="fintech-card rounded-3xl p-5 sm:p-6">
       <div className="mb-4 flex items-center justify-between gap-3">
@@ -159,23 +101,6 @@ export function BalancesPanel({
           <Plus className="h-4 w-4" />
         </button>
       </div>
-
-      {removeMessage && (
-        <div
-          className={`mb-4 flex items-start gap-2.5 rounded-2xl border px-3.5 py-3 text-xs ${
-            removeMessage.type === "success"
-              ? "border-[#10B981]/25 bg-[#10B981]/10 text-[#A7F3D0]"
-              : "border-red-500/25 bg-red-500/10 text-red-200"
-          }`}
-        >
-          {removeMessage.type === "success" ? (
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#10B981]" />
-          ) : (
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-          )}
-          <span>{removeMessage.text}</span>
-        </div>
-      )}
 
       {!isConnected || !address ? (
         <div className="space-y-2.5">
@@ -219,13 +144,6 @@ export function BalancesPanel({
       ) : (
         <div className="space-y-2.5">
           {snapshot?.balances.map((item) => {
-            const isZeroBalance = Number(item.balance) === 0;
-            const canRemove =
-              item.assetType !== "native" &&
-              item.assetType !== "liquidity_pool_shares" &&
-              Boolean(item.assetIssuer) &&
-              isZeroBalance;
-
             return (
               <div
                 key={item.id}
@@ -276,22 +194,6 @@ export function BalancesPanel({
                       </p>
                     )}
                   </div>
-
-                  {canRemove && (
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveAsset(item)}
-                      disabled={removingId === item.id}
-                      title="Remove asset from wallet"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.08] bg-[#1A1D28] text-[#8E95A9] transition hover:border-red-500/30 hover:text-red-400 disabled:opacity-50"
-                    >
-                      {removingId === item.id ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Trash2 className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                  )}
                 </div>
               </div>
             );

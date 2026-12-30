@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowDownUp,
   ArrowUpRight,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import { ChainLogo, CoinLogo } from "@/components/CoinLogo";
 import { useTheme } from "@/context/ThemeContext";
+import { useWallet } from "@/context/WalletContext";
 import { BridgeChainId } from "@/lib/cctp";
 
 type PreviewTab = "wallet" | "swap" | "bridge" | "email" | "shield";
@@ -417,7 +419,18 @@ function InteractiveStage() {
 }
 
 export function LandingPage() {
+  const router = useRouter();
   const { theme, toggleTheme } = useTheme();
+  const { isConnected, isConnecting, connect } = useWallet();
+
+  const handleConnectWallet = async () => {
+    if (isConnected) {
+      router.push("/wallet");
+      return;
+    }
+    await connect();
+    router.push("/wallet");
+  };
 
   return (
     <div className="flex min-h-screen w-full flex-col overflow-x-clip">
@@ -478,13 +491,15 @@ export function LandingPage() {
               )}
             </button>
 
-            <Link
-              href="/wallet"
+            <button
+              type="button"
+              onClick={handleConnectWallet}
+              disabled={isConnecting}
               className="inline-flex items-center gap-1.5 rounded-full bg-[#10B981] px-4 py-2 text-xs font-semibold text-[#041B11] transition sm:text-sm"
             >
-              Open app
-              <ArrowUpRight className="h-4 w-4" />
-            </Link>
+              <Wallet className="h-3.5 w-3.5" />
+              {isConnecting ? "Connecting..." : "Connect wallet"}
+            </button>
           </div>
         </div>
       </header>
@@ -504,13 +519,15 @@ export function LandingPage() {
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                href="/wallet"
+              <button
+                type="button"
+                onClick={handleConnectWallet}
+                disabled={isConnecting}
                 className="inline-flex items-center gap-2 rounded-full bg-[#10B981] px-6 py-3 text-sm font-semibold text-[#041B11] transition"
               >
                 <Wallet className="h-4 w-4" />
-                Launch wallet
-              </Link>
+                {isConnecting ? "Connecting..." : "Connect wallet"}
+              </button>
 
               <Link
                 href="/bridge"
@@ -972,8 +989,7 @@ export function LandingPage() {
               height={20}
               className="h-5 w-5 rounded-full object-cover"
             />
-            <span className="font-semibold text-[#F8FAFC]">Lumio</span>
-            <span>· Non-custodial Stellar DeFi</span>
+            <span className="font-medium text-[#8E95A9]">© 2026 Lumio</span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <Link href="/wallet" className="hover:text-[#F8FAFC]">

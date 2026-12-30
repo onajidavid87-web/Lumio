@@ -76,7 +76,7 @@ export function ClaimableBalancesPanel() {
       .then((next) => {
         if (!cancelled) setItems(next);
       })
-      .catch(() => {});
+      .catch(() => { });
 
     return () => {
       cancelled = true;
@@ -169,11 +169,10 @@ export function ClaimableBalancesPanel() {
 
       {feedback && (
         <div
-          className={`mb-3.5 flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-xs ${
-            feedback.type === "success"
-              ? "border-[#10B981]/25 bg-[#10B981]/10 text-[#A7F3D0]"
-              : "border-red-500/25 bg-red-500/10 text-red-200"
-          }`}
+          className={`mb-3.5 flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-xs ${feedback.type === "success"
+            ? "border-[#10B981]/25 bg-[#10B981]/10 text-[#A7F3D0]"
+            : "border-red-500/25 bg-red-500/10 text-red-200"
+            }`}
         >
           {feedback.type === "success" ? (
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#10B981]" />
@@ -187,7 +186,10 @@ export function ClaimableBalancesPanel() {
       {items.length > 0 && (
         <div className="space-y-2.5">
           {items.map((item) => {
-            const needsTrustline = !hasTrustline(item);
+            const isOutgoingPending = Boolean(
+              address && item.sponsor && item.sponsor === address
+            );
+            const needsTrustline = !isOutgoingPending && !hasTrustline(item);
             const isClaiming = claimingId === item.id;
             return (
               <div
@@ -203,30 +205,38 @@ export function ClaimableBalancesPanel() {
                   <div className="min-w-0">
                     <p className="truncate font-mono text-sm font-semibold text-[#F8FAFC] tabular-nums">
                       {mask(
-                        `+${formatStellarAmount(item.amount)} ${item.assetCode}`,
+                        `${isOutgoingPending ? "" : "+"}${formatStellarAmount(item.amount)} ${item.assetCode}`,
                         `•••• ${item.assetCode}`
                       )}
                     </p>
                     <p className="mt-0.5 truncate text-[11px] text-[#8E95A9]">
-                      {item.sponsor
-                        ? `From ${formatShortAddress(item.sponsor, 4, 4)}`
-                        : "Incoming Stellar balance"}
+                      {isOutgoingPending
+                        ? "Sent via email · Awaiting recipient"
+                        : item.sponsor
+                          ? `From ${formatShortAddress(item.sponsor, 4, 4)}`
+                          : "Incoming Stellar balance"}
                       {needsTrustline ? " · Auto-adds asset" : ""}
                     </p>
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleClaim(item)}
-                  disabled={Boolean(claimingId)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#10B981] px-3.5 py-1.5 text-xs font-semibold text-[#041B11] transition hover:bg-[#34D399] disabled:opacity-50"
-                >
-                  {isClaiming && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  )}
-                  {isClaiming ? "Claiming..." : "Claim"}
-                </button>
+                {isOutgoingPending ? (
+                  <span className="inline-flex shrink-0 items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-[11px] font-semibold text-amber-300">
+                    Pending
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleClaim(item)}
+                    disabled={Boolean(claimingId)}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#10B981] px-3.5 py-1.5 text-xs font-semibold text-[#041B11] transition hover:bg-[#34D399] disabled:opacity-50"
+                  >
+                    {isClaiming && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
+                    {isClaiming ? "Claiming..." : "Claim"}
+                  </button>
+                )}
               </div>
             );
           })}
