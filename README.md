@@ -4,12 +4,18 @@
   <p><strong>Stellar's 2026 Mixtape in One Non-Custodial App: Native Circle CCTP V2 Bridge, Send-to-Email Claim Links &amp; Zero-Reserve Stealth Shield</strong></p>
   <p>
     <a href="https://lumio-linka12.vercel.app/"><strong>Live Demo → lumio-linka12.vercel.app</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://youtu.be/dpPdOm3RAfc"><strong>▶ Watch 90s Walkthrough Video</strong></a>
   </p>
   <p>Built for <strong>Stellar Hacks: Full Orbit</strong> · Next.js 16 · TypeScript · Stellar SDK · Soroban RPC · Circle CCTP V2 · Horizon · SEP-1 / SEP-10 / SEP-24</p>
 </div>
 
 <p align="center">
-  <img src="./docs/screenshots/wallet-desktop.png" alt="Lumio Non-Custodial Stellar Interface" width="100%" />
+  <a href="https://youtu.be/dpPdOm3RAfc">
+    <img src="./docs/screenshots/wallet-desktop.png" alt="Watch Lumio 90s Live Walkthrough on YouTube" width="100%" />
+  </a>
+  <br />
+  <em><a href="https://youtu.be/dpPdOm3RAfc">▶ Click to watch the 90-second live walkthrough on YouTube (CCTP V2 Bridge, Send-to-Email &amp; Live Shield accountMerge Sweep)</a></em>
 </p>
 
 ---
