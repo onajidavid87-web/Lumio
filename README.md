@@ -1,68 +1,86 @@
 <div align="center">
   <img src="./public/lumio-logo.svg" alt="Lumio Logo" width="72" height="72" />
   <h1>Lumio</h1>
-  <p><strong>Non-custodial Stellar Exchange, Swap, Multichain USDC Bridge &amp; Privacy Shield</strong></p>
+  <p><strong>Stellar's 2026 Mixtape in One Non-Custodial App: Native Circle CCTP V2 Bridge, Send-to-Email Claim Links &amp; Zero-Reserve Stealth Shield</strong></p>
   <p>
     <a href="https://lumio-linka12.vercel.app/"><strong>Live Demo → lumio-linka12.vercel.app</strong></a>
   </p>
-  <p>Built with Next.js 16, TypeScript, Tailwind CSS v4, Stellar SDK, Horizon, Soroban RPC, SEP-24 &amp; Circle CCTP V2.</p>
+  <p>Built for <strong>Stellar Hacks: Full Orbit</strong> · Next.js 16 · TypeScript · Stellar SDK · Soroban RPC · Circle CCTP V2 · Horizon · SEP-1 / SEP-10 / SEP-24</p>
 </div>
 
----
-
-## Why Lumio?
-
-Most Stellar apps split everyday crypto workflows across separate tools—one app for balances, another for DEX trading, another for AMM pools, another for anchors, and another for bridging. **Lumio** unifies the entire Stellar financial stack into one fast, mobile-first, 100% non-custodial interface with both **Dark** and **Light** frosted-glass themes.
+<p align="center">
+  <img src="./docs/screenshots/wallet-desktop.png" alt="Lumio Non-Custodial Stellar Interface" width="100%" />
+</p>
 
 ---
 
-## Key Features
+## The Problem
 
-### 1. Wallet & Portfolio (`/`)
-- **Multi-Wallet Support:** Connect Freighter, xBull, Albedo, LOBSTR, and more via `@creit.tech/stellar-wallets-kit`.
-- **Live Portfolio Valuation & Allocation:** Real-time USD valuation via `/api/prices`, color-coded asset allocation bar (`XLM`, `USDC`, `LUM`), per-asset USD values, and available vs. reserved XLM breakdown.
-- **One-Tap Stellar Claimable Balances:** Automatically detects incoming Claimable Balances and bundles `changeTrust` + `claimClaimableBalance` into a **single atomic signature**.
-- **Deposit & Withdraw (SEP-24 Anchors):** Dedicated Deposit and Withdraw flows with SEP-10 wallet authentication and min/max limit validation (`/api/sep24`).
-- **Send, Receive QR & Live Activity:** Send XLM or issued tokens with optional memo, display theme-aware QR codes, and browse real-time Horizon operation history with Stellar Expert links.
-- **Privacy Mode:** Click the eye toggle beside **Total balance** (or press `H`) to mask all balances and amounts across the app.
+Using Stellar's newest 2026 primitives today still feels fragmented: bridging native USDC via Circle CCTP V2 takes one tool, sending funds to a friend who doesn't have a Stellar wallet takes another, receiving privately without stranding Stellar's 1 XLM base reserve takes manual CLI ops, and swapping/trading/anchoring takes three more apps.
 
-### 2. Instant Swap (`/swap`)
-- **Horizon Path-Finding:** Supports both exact-pay (`strictSendPaths` → `pathPaymentStrictSend`) and exact-receive (`strictReceivePaths` → `pathPaymentStrictReceive`).
-- **Safety Guardrails:** Live price-impact warnings, adjustable slippage tolerance, and inline missing-trustline detection with 1-click fix.
+**Lumio** unifies Stellar's 2026 financial stack into a single fast, mobile-first, 100% non-custodial interface (Dark & Light frosted-glass themes, Mainnet & Testnet aware) where keys never leave the user's wallet.
 
-### 3. Multichain Native USDC Bridge (`/bridge`)
-- **Circle CCTP V2 (Non-Custodial):** Bridge real 1:1 native USDC across **Stellar**, **Base**, **Solana**, **Ethereum**, and **Arbitrum**.
-- **Soroban Execution:** Runs Stellar USDC SAC `approve` + Circle `TokenMessengerMinter.deposit_for_burn` directly via Soroban RPC (`https://soroban-testnet.stellar.org`).
-- **Live Auto-Polling & 1-Click EVM Mint:** Automatically polls Circle Iris V2 (`/api/cctp/attestation`) until signed, then unlocks 1-click `MessageTransmitterV2.receiveMessage` minting on Base Sepolia, Ethereum Sepolia, and Arbitrum Sepolia—plus reverse EVM → Stellar burns.
-- **Saved Receivers & Wallet Auto-Fill:** Inline `Paste`, saved receiver chips, and one-tap destination wallet auto-fill (MetaMask/Coinbase/Phantom).
+---
 
-### 4. Pro DEX Terminal (`/trade`, `/trade/[pair]`, `/markets`)
-- **Markets Directory:** Multi-pair directory + custom `CODE:ISSUER` pair launcher with server-side SEP-1 `stellar.toml` and Horizon issuer flag verification (`/api/asset-info`).
-- **Live Order Book & Charts:** 3-column trading terminal with TradingView Lightweight Charts (Candles/Line + Volume), real-time Horizon SSE order book & trade streaming, Limit + Market orders, and Open Offers management.
+## Three Signature Stellar Primitives (What Makes Lumio Different)
 
-### 5. AMM Liquidity Pools (`/pools`)
-- Live Stellar AMM pool stats (`XLM/LUM` & `XLM/USDC`), atomic LP trustline + `liquidityPoolDeposit`, and `liquidityPoolWithdraw`.
+### 1. Native Multichain USDC Bridge via Circle CCTP V2 on Soroban (`/bridge`)
+- Bridges **real 1:1 native USDC** (zero wrapped tokens, zero multisig custody) across **Stellar**, **Base**, **Ethereum**, **Arbitrum**, and **Solana**.
+- Executes Stellar USDC SAC `approve` + Circle `TokenMessengerMinter.deposit_for_burn` directly via Soroban RPC (`src/lib/cctp-soroban.ts`).
+- Automatically polls Circle's **Iris V2 Attestation API** (`/api/cctp/attestation`) until signed, then unlocks **1-click `MessageTransmitterV2.receiveMessage`** minting on EVM chains—plus reverse EVM → Stellar burns (`src/lib/cctp-evm.ts`).
 
-### 6. Lumio Shield — One-Time Stealth Receive (`/shield`)
-- Generates fresh disposable Stellar keypairs 100% client-side in-browser with portable `lumio-shield-v1:` backup notes and QR codes.
-- Sweeps **100% of received XLM** (zero trapped 1 XLM base reserve) into your destination wallet using Stellar's native `accountMerge`.
+### 2. Send-to-Email Claim Links (`/wallet` → `/claim`)
+- Send XLM or issued Stellar assets directly to an **email address** without requiring the recipient to already have a wallet (`src/lib/email-claim.ts`, `/api/send-claim-email`).
+- Generates a secure claim link (`/claim`) and emails the recipient so they can claim into their wallet in one tap.
+
+### 3. Lumio Shield — Zero-Reserve Stealth Receive (`/shield`)
+- Generates fresh disposable Stellar keypairs 100% client-side in-browser with portable `lumio-shield-v1:` backup notes and QR codes (`src/lib/stealth.ts`).
+- Sweeps **100% of received XLM** into the user's destination wallet using Stellar's native `accountMerge` operation—leaving **zero trapped 1 XLM base reserve** behind.
+
+---
+
+## Full Unified Stellar Stack (All Routes)
+
+| Route | Capability | Stellar Primitive Used |
+| :--- | :--- | :--- |
+| `/` | Landing showcase & instant wallet entry | Product overview & quick-launch CTAs |
+| `/wallet` | Non-custodial portfolio, Send-to-Email, Receive QR, Live Activity, Privacy Mode (`H`), One-Tap Claimable Balances & SEP-24 Deposit/Withdraw | Horizon REST, atomic `changeTrust` + `claimClaimableBalance`, SEP-10/SEP-24, Stellar Wallets Kit + WalletConnect |
+| `/bridge` | 1:1 Native USDC cross-chain bridge + attestation auto-poller + Claim tab | Soroban RPC, USDC SAC, Circle CCTP V2 (`TokenMessengerMinter` / `MessageTransmitterV2`), Iris V2 API |
+| `/claim` | Recipient claim portal for Send-to-Email links | On-chain Stellar claim flow (`src/lib/email-claim.ts`) |
+| `/shield` | Disposable one-time stealth receive + 100% XLM sweep | Client-side Ed25519 keypairs + native `accountMerge` |
+| `/swap` | Exact-pay & exact-receive instant swaps with price-impact & trustline guardrails | Horizon `strictSendPaths` / `strictReceivePaths` (`pathPaymentStrictSend` / `pathPaymentStrictReceive`) |
+| `/markets` & `/trade` | Live pair directory, custom `CODE:ISSUER` launcher, TradingView charts, real-time SSE order book & limit/market orders | Horizon SSE order books, `manageBuyOffer`/`manageSellOffer`, SEP-1 `stellar.toml` issuer verification (`/api/asset-info`) |
+| `/pools` | AMM liquidity pools with atomic LP trustline + deposit/withdraw | Stellar native AMM (`liquidityPoolDeposit` / `liquidityPoolWithdraw`) |
 
 ---
 
 ## Architecture
 
 ```text
-Browser (Next.js App Router + React 19 + PWA)
- ├── Stellar Wallets Kit (non-custodial signing — keys never leave wallet)
- ├── Horizon REST & SSE (balances, orderbooks, trades, swaps, pools, claimable balances)
+Browser (Next.js 16 App Router + React 19 + Tailwind CSS v4 + PWA)
+ ├── Stellar Wallets Kit & WalletConnect (Freighter, xBull, Albedo, LOBSTR — non-custodial signing)
+ ├── Horizon REST & SSE (balances, swaps, orderbooks, AMM pools, claimable balances, accountMerge)
  ├── Soroban RPC (USDC SAC approve + Circle CCTP V2 deposit_for_burn)
  ├── EIP-1193 / Solana Providers (EVM CCTP V2 burn/mint & destination wallet auto-fill)
  └── Next.js Server API Routes (src/app/api/*)
       ├── /api/prices            → Cached live XLM/USD price & 24h change
       ├── /api/asset-info        → SEP-1 stellar.toml + Horizon issuer safety flags
       ├── /api/sep24             → SEP-10 auth + SEP-24 interactive anchor sessions
-      └── /api/cctp/attestation  → Circle Iris V2 Attestation API proxy
+      ├── /api/cctp/attestation  → Circle Iris V2 Attestation API proxy
+      ├── /api/send-claim-email  → Transactional email delivery for /claim links
+      └── /api/config            → Runtime WalletConnect project configuration
 ```
+
+---
+
+## What Is Live & Real vs. Testnet-Only
+
+| Component | Status | Notes |
+| :--- | :--- | :--- |
+| **Wallet, Swap, Markets, Trade, Pools, SEP-24, Shield** | **Live (Mainnet & Testnet)** | Mainnet-aware network switching with live Horizon/Soroban RPC and SEP-1 `stellar.toml` resolution |
+| **Circle CCTP V2 Bridge (`/bridge`)** | **Live on Stellar Testnet ↔ EVM Sepolia** | Real on-chain Soroban `deposit_for_burn` + Circle Iris V2 attestation + `receiveMessage` mint |
+| **Send-to-Email Claim Links (`/claim`)** | **Live** | End-to-end claim link creation, email delivery (when SMTP/Resend env vars are configured), and claim flow |
+| **Custodial Keys / Backend Wallets** | **None** | 100% non-custodial; no private keys are stored on any server or committed to Git |
 
 ---
 
@@ -81,12 +99,11 @@ Browser (Next.js App Router + React 19 + PWA)
 
 ## 60-Second Judge Testing Guide
 
-1. **Connect Wallet:** Open Lumio on **Testnet** and connect Freighter (or any Stellar Wallets Kit wallet).
-2. **Fund & Explore Wallet (`/`):** Tap **Get test XLM** (Friendbot), view live USD valuation & allocation bar, toggle the **Eye** privacy icon, or test **Deposit / Withdraw / Send / Receive**.
-3. **Swap (`/swap`):** Swap `XLM → LUM` or `XLM → USDC` via live Horizon path-finding.
-4. **Trade (`/trade` & `/markets`):** Inspect the live TradingView candlestick chart, real-time order book, and place/cancel a limit order.
-5. **Bridge (`/bridge`):** Switch between **Stellar**, **Base**, **Solana**, **Ethereum**, and **Arbitrum**, test destination wallet auto-fill, or check any CCTP burn hash in **Claim**.
-6. **Lumio Shield (`/shield`):** Generate a one-time stealth address, click **Test receive with Friendbot**, and **Sweep 100% of XLM** into your wallet in one click.
+1. **Open `/wallet` on Testnet & Connect:** Connect Freighter (or any Stellar Wallets Kit / WalletConnect wallet) and tap **Get test XLM** (Friendbot).
+2. **Test Lumio Shield (`/shield`):** Generate a one-time stealth address, click **Test receive with Friendbot**, and sweep **100% of XLM** (zero trapped 1 XLM reserve) via native `accountMerge`.
+3. **Test Native USDC CCTP V2 (`/bridge`):** Switch between **Stellar**, **Base**, **Ethereum**, **Arbitrum**, and **Solana**, auto-fill your destination wallet, or inspect/claim any CCTP burn hash in **Claim**.
+4. **Test Send-to-Email (`/wallet` → Send):** Send to an email address to generate a `/claim` link, then open it to verify the one-tap claim UX.
+5. **Explore Swap, Trade & Pools (`/swap`, `/trade`, `/pools`):** Execute a live Horizon path-payment swap (`XLM → LUM` or `XLM → USDC`) or inspect the real-time SSE order book and TradingView chart.
 
 ---
 
@@ -98,4 +115,8 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). No secret keys are ever stored in the frontend or committed to Git.
+Open [http://localhost:3000](http://localhost:3000). To verify a production build locally:
+
+```bash
+npm run build
+```
