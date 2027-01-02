@@ -6,8 +6,6 @@
     <a href="https://lumio-linka12.vercel.app/"><strong>Live App → lumio-linka12.vercel.app</strong></a>
     &nbsp;·&nbsp;
     <a href="https://youtu.be/dpPdOm3RAfc"><strong>▶ Watch 90s Walkthrough</strong></a>
-    &nbsp;·&nbsp;
-    <a href="https://github.com/onajidavid87-web/Lumio/issues"><strong>Open Issues (Drips Wave)</strong></a>
   </p>
   <p>Next.js 16 · React 19 · TypeScript · Stellar SDK · Soroban RPC · Circle CCTP V2 · Horizon SSE · SEP-1 / SEP-10 / SEP-24 · WalletConnect v2</p>
 </div>
@@ -147,14 +145,6 @@ npm run build
 
 ---
 
-## Security, CI & Contributing (Drips Wave)
-
-Every pull request is automatically checked by three GitHub Actions workflows:
-- **CI (`.github/workflows/ci.yml`):** TypeScript check, ESLint, and full Next.js 16 production build.
-- **Security Guard (`.github/workflows/security.yml`):** Scans for leaked Stellar secret keys / private keys / API tokens, blocks unsafe execution/XSS patterns, blocks suspicious npm lifecycle scripts, and runs GitHub Dependency Review on PRs.
-- **CodeQL (`.github/workflows/codeql.yml`):** Automated JavaScript/TypeScript static security analysis.
-
-We welcome open-source contributions (including via **Drips Wave**):
+We welcome open-source contributions:
 - Read our [Contributing Guidelines](./CONTRIBUTING.md) and [Code of Conduct](./CODE_OF_CONDUCT.md)
-- Browse [Open Issues](https://github.com/onajidavid87-web/Lumio/issues)
 - Licensed under the [MIT License](./LICENSE)
