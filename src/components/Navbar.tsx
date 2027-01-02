@@ -44,15 +44,15 @@ export function Navbar() {
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
           <Link
             href="/"
-            className="flex shrink-0 items-center gap-1.5 pl-0.5 sm:gap-2"
+            className="flex shrink-0 items-center gap-1 pl-0.5 sm:gap-1.5"
           >
             <Image
-              src="/lumio-logo.jpg"
+              src="/lumio-logo.png"
               alt="Lumio logo"
-              width={32}
-              height={32}
+              width={24}
+              height={24}
               priority
-              className="h-7 w-7 shrink-0 rounded-full border border-white/[0.12] object-cover sm:h-8 sm:w-8"
+              className="h-5 w-5 shrink-0 object-contain sm:h-6 sm:w-6"
             />
             <span className="whitespace-nowrap text-sm font-semibold tracking-tight text-[#F8FAFC] sm:text-lg">
               Lumio

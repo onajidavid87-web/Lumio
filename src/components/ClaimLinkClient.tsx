@@ -294,14 +294,14 @@ export function ClaimLinkClient() {
     <div className="flex min-h-screen w-full flex-col overflow-x-clip">
       <header className="sticky top-0 z-30 px-3 pt-3 sm:px-6 sm:pt-4">
         <div className="lumio-nav-pill mx-auto flex max-w-3xl items-center justify-between gap-2 rounded-full border border-white/[0.1] bg-[#10131D]/85 px-3 py-2 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),0_16px_44px_-14px_rgba(0,0,0,0.85)] backdrop-blur-xl sm:px-4">
-          <Link href="/" className="flex items-center gap-2 pl-0.5">
+          <Link href="/" className="flex items-center gap-1.5 pl-0.5">
             <Image
-              src="/lumio-logo.jpg"
+              src="/lumio-logo.png"
               alt="Lumio logo"
-              width={32}
-              height={32}
+              width={24}
+              height={24}
               priority
-              className="h-8 w-8 rounded-full border border-white/[0.12] object-cover"
+              className="h-6 w-6 object-contain"
             />
             <span className="text-base font-semibold tracking-tight text-[#F8FAFC] sm:text-lg">
               Lumio
