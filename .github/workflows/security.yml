@@ -1,0 +1,63 @@
+name: Security Guard
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-and-supply-chain:
+    name: Secret, Malware & Supply-Chain Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Block hardcoded secrets and Stellar private keys
+        run: |
+          if git grep -nE "S[A-Z2-7]{55}|-----BEGIN [A-Z ]*PRIVATE KEY-----|re_[A-Za-z0-9]{20,}" -- src/ scripts/; then
+            echo "::error::Potential secret key or API token detected in tracked source files."
+            exit 1
+          fi
+          echo "Secret scan passed."
+
+      - name: Block dangerous execution and XSS patterns in src/
+        run: |
+          if git grep -nE "\beval\s*\(|new\s+Function\s*\(|dangerouslySetInnerHTML|child_process|document\.write\s*\(" -- src/; then
+            echo "::error::Disallowed unsafe execution or injection pattern detected in src/."
+            exit 1
+          fi
+          echo "Unsafe pattern scan passed."
+
+      - name: Block suspicious npm lifecycle scripts in package.json
+        run: |
+          node -e '
+            const pkg = require("./package.json");
+            const scripts = pkg.scripts || {};
+            const blocked = ["preinstall", "install", "postinstall", "preuninstall", "postuninstall"];
+            const found = blocked.filter((k) => Boolean(scripts[k]));
+            if (found.length > 0) {
+              console.error("Blocked lifecycle scripts in package.json:", found.join(", "));
+              process.exit(1);
+            }
+            console.log("Lifecycle script check passed.");
+          '
+
+      - name: Dependency Review (PRs only)
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+
+      - name: Production dependency vulnerability audit (critical gate)
+        run: npm audit --omit=dev --audit-level=critical
