@@ -34,7 +34,7 @@ export function PaymentStreamsPanel() {
   const [savedStreams, setSavedStreams] = useState<SavedStreamRecord[]>([]);
   const [liveTranches, setLiveTranches] = useState<LiveStreamTranche[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [nowMs, setNowMs] = useState(0);
 
   const refresh = useCallback(async () => {
     const allSaved = loadPaymentStreamRecords().filter(
@@ -61,7 +61,10 @@ export function PaymentStreamsPanel() {
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
-      if (active) void refresh();
+      if (active) {
+        setNowMs(Date.now());
+        void refresh();
+      }
     });
     const onUpdated = () => {
       void refresh();
