@@ -698,7 +698,87 @@ export function LandingPage() {
             </article>
           </div>
 
-          {/* Row 2: 5 / 7 split */}
+          {/* Row 2: Send to Email + Bulk & Stream (6 / 6 split) */}
+          <div className="grid gap-5 lg:grid-cols-12">
+            <article className="fintech-card flex min-w-0 flex-col justify-between rounded-[26px] p-6 sm:p-7 lg:col-span-6">
+              <div className="space-y-3">
+                <div className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#10B981]/12 text-[#10B981]">
+                  <Mail className="h-5 w-5" />
+                </div>
+                <h3 className="text-xl font-semibold tracking-tight text-[#F8FAFC]">
+                  Send crypto to any email address
+                </h3>
+                <p className="text-sm leading-relaxed text-[#8E95A9]">
+                  No wallet address needed. Enter a recipient&apos;s email,
+                  choose USDC or USDT for their preferred chain, add a note, and
+                  send a non-custodial claim link they can claim with any
+                  wallet.
+                </p>
+
+                <div className="mt-4 rounded-2xl border border-white/[0.08] bg-[#12141C] p-4">
+                  <div className="flex items-center justify-between text-xs text-[#8E95A9]">
+                    <span>David sent you</span>
+                    <span className="font-mono text-[#10B981]">
+                      Ready to claim
+                    </span>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between">
+                    <span className="font-mono text-2xl font-semibold text-[#F8FAFC] tabular-nums">
+                      25.00 USDC
+                    </span>
+                    <div className="flex items-center -space-x-1.5">
+                      <CoinLogo code="USDC" size="xs" />
+                      <CoinLogo code="USDT" size="xs" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 flex items-center justify-between border-t border-white/[0.08] pt-4 text-xs">
+                <span className="font-mono text-[#8E95A9]">
+                  Zero claim fee · Non-custodial
+                </span>
+                <Link
+                  href="/wallet"
+                  className="inline-flex items-center gap-1 font-semibold text-[#10B981] hover:opacity-80"
+                >
+                  Try Send to Email
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </article>
+
+            <article className="fintech-card flex min-w-0 flex-col justify-between rounded-[26px] p-6 sm:p-7 lg:col-span-6">
+              <div className="space-y-3">
+                <div className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#10B981]/12 text-[#10B981]">
+                  <Users className="h-5 w-5" />
+                </div>
+                <h3 className="text-xl font-semibold tracking-tight text-[#F8FAFC]">
+                  Bulk payouts & payment streams
+                </h3>
+                <p className="text-sm leading-relaxed text-[#8E95A9]">
+                  Upload a CSV or add recipients to pay up to 100 Stellar
+                  wallets in one atomic signature — or schedule hourly, daily,
+                  weekly, or monthly time-locked payment streams.
+                </p>
+              </div>
+
+              <div className="mt-6 flex items-center justify-between border-t border-white/[0.08] pt-4 text-xs">
+                <span className="font-mono text-[#8E95A9]">
+                  Up to 100 ops · Auto-claimable fallback
+                </span>
+                <Link
+                  href="/wallet"
+                  className="inline-flex items-center gap-1 font-semibold text-[#10B981] hover:opacity-80"
+                >
+                  Open Bulk / Stream
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </article>
+          </div>
+
+          {/* Row 3: 5 / 7 split */}
           <div className="grid gap-5 lg:grid-cols-12">
             <article className="fintech-card flex min-w-0 flex-col justify-between rounded-[26px] p-6 sm:p-7 lg:col-span-5">
               <div className="space-y-3">
@@ -843,97 +923,6 @@ export function LandingPage() {
                 <span className="font-mono text-xs text-[#8E95A9]">
                   Horizon SDEX · Live depth
                 </span>
-              </div>
-            </article>
-          </div>
-
-          {/* Row 3: Send to Email + Bulk & Stream (6 / 6 split) */}
-          <div className="grid gap-5 lg:grid-cols-12">
-            <article className="fintech-card flex min-w-0 flex-col justify-between rounded-[26px] p-6 sm:p-7 lg:col-span-6">
-              <div className="space-y-3">
-                <div className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#10B981]/12 text-[#10B981]">
-                  <Mail className="h-5 w-5" />
-                </div>
-                <h3 className="text-xl font-semibold tracking-tight text-[#F8FAFC]">
-                  Send crypto to any email address
-                </h3>
-                <p className="text-sm leading-relaxed text-[#8E95A9]">
-                  No wallet address needed. Enter a recipient&apos;s email,
-                  choose USDC or USDT for their preferred chain, add a note, and
-                  send a non-custodial claim link they can claim with any
-                  wallet.
-                </p>
-
-                <div className="mt-4 rounded-2xl border border-white/[0.08] bg-[#12141C] p-4">
-                  <div className="flex items-center justify-between text-xs text-[#8E95A9]">
-                    <span>David sent you</span>
-                    <span className="font-mono text-[#10B981]">
-                      Ready to claim
-                    </span>
-                  </div>
-                  <div className="mt-2 flex items-center justify-between">
-                    <span className="font-mono text-2xl font-semibold text-[#F8FAFC] tabular-nums">
-                      25.00 USDC
-                    </span>
-                    <div className="flex items-center -space-x-1.5">
-                      <CoinLogo code="USDC" size="xs" />
-                      <CoinLogo code="USDT" size="xs" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 flex items-center justify-between border-t border-white/[0.08] pt-4 text-xs">
-                <span className="font-mono text-[#8E95A9]">
-                  Zero claim fee · Non-custodial
-                </span>
-                <Link
-                  href="/wallet"
-                  className="inline-flex items-center gap-1 font-semibold text-[#10B981] hover:opacity-80"
-                >
-                  Try Send to Email
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            </article>
-
-            <article className="fintech-card flex min-w-0 flex-col justify-between rounded-[26px] p-6 sm:p-7 lg:col-span-6">
-              <div className="space-y-3">
-                <div className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#10B981]/12 text-[#10B981]">
-                  <Users className="h-5 w-5" />
-                </div>
-                <h3 className="text-xl font-semibold tracking-tight text-[#F8FAFC]">
-                  Bulk payouts & payment streams
-                </h3>
-                <p className="text-sm leading-relaxed text-[#8E95A9]">
-                  Upload a CSV or add recipients to pay up to 100 Stellar
-                  wallets in one atomic signature — or schedule hourly, daily,
-                  weekly, or monthly time-locked payment streams.
-                </p>
-
-                <div className="mt-4 space-y-2 rounded-2xl border border-white/[0.08] bg-[#12141C] p-4 font-mono text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#F8FAFC]">6 recipients · CSV</span>
-                    <span className="text-[#10B981]">1 signature</span>
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] text-[#8E95A9]">
-                    <span>Instant bulk or scheduled unlocks</span>
-                    <span className="text-[#F8FAFC]">3,000 USDC</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 flex items-center justify-between border-t border-white/[0.08] pt-4 text-xs">
-                <span className="font-mono text-[#8E95A9]">
-                  Up to 100 ops · Auto-claimable fallback
-                </span>
-                <Link
-                  href="/wallet"
-                  className="inline-flex items-center gap-1 font-semibold text-[#10B981] hover:opacity-80"
-                >
-                  Open Bulk / Stream
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                </Link>
               </div>
             </article>
           </div>
