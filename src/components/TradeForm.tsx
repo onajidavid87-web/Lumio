@@ -10,6 +10,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { useWallet } from "@/context/WalletContext";
+import { useAutoDismiss } from "@/hooks/useAutoDismiss";
 import { MarketAsset, MarketPair } from "@/lib/markets";
 import {
   TESTNET_EXPLORER_URL,
@@ -73,6 +74,7 @@ export function TradeForm({
   const [stage, setStage] = useState<OrderStage>("idle");
   const [addingCode, setAddingCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAutoDismiss(error, () => setError(null));
   const [success, setSuccess] = useState<{
     text: string;
     hash: string;

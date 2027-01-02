@@ -470,12 +470,81 @@ export async function buildStreamPaymentXdr({
   };
 }
 
+export interface LiveStreamTranche {
+  id: string;
+  assetCode: string;
+  assetIssuer?: string;
+  amount: string;
+  recipient: string;
+  unlockTimeMs: number | null; // null = unlocked unconditionally
+}
+
+function parsePredicateUnlockMs(predicate: unknown): number | null {
+  if (!predicate || typeof predicate !== "object") return null;
+  const p = predicate as Record<string, unknown>;
+  if (p.not && typeof p.not === "object") {
+    const inner = p.not as Record<string, unknown>;
+    if (typeof inner.abs_before_epoch === "string") {
+      const sec = Number(inner.abs_before_epoch);
+      if (Number.isFinite(sec) && sec > 0) return sec * 1000;
+    }
+    if (typeof inner.abs_before === "string") {
+      const ms = Date.parse(inner.abs_before);
+      if (Number.isFinite(ms)) return ms;
+    }
+  }
+  return null;
+}
+
+/**
+ * Queries Stellar Horizon for all unclaimed time-locked stream tranches
+ * sponsored by `sponsorAddress` on the active network.
+ */
+export async function fetchSponsoredStreamTranches(
+  sponsorAddress: string,
+  network: StellarNetworkId = getActiveNetwork()
+): Promise<LiveStreamTranche[]> {
+  if (!StrKey.isValidEd25519PublicKey(sponsorAddress)) return [];
+  const server = getHorizonServer(network);
+  const res = await server
+    .claimableBalances()
+    .sponsor(sponsorAddress)
+    .order("desc")
+    .limit(100)
+    .call();
+
+  const tranches: LiveStreamTranche[] = [];
+  for (const rec of res.records) {
+    // Only include balances that have a time-locked claimant predicate
+    const claimant = rec.claimants.find((c) => {
+      const unlockMs = parsePredicateUnlockMs(c.predicate);
+      return unlockMs !== null;
+    });
+    if (!claimant) continue;
+
+    const unlockTimeMs = parsePredicateUnlockMs(claimant.predicate);
+    const [assetCode, assetIssuer] =
+      rec.asset === "native" ? ["XLM", undefined] : rec.asset.split(":");
+
+    tranches.push({
+      id: rec.id,
+      assetCode: assetCode || "XLM",
+      assetIssuer,
+      amount: rec.amount,
+      recipient: claimant.destination,
+      unlockTimeMs,
+    });
+  }
+  return tranches;
+}
+
 export function savePaymentStreamRecord(record: SavedStreamRecord): void {
   if (typeof window === "undefined") return;
   try {
     const existing = loadPaymentStreamRecords();
     const next = [record, ...existing].slice(0, 25);
     window.localStorage.setItem(STREAMS_STORAGE_KEY, JSON.stringify(next));
+    window.dispatchEvent(new Event("lumio:streams-updated"));
   } catch {
     // ignore storage quota errors
   }

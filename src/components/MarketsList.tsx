@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { CoinLogo } from "@/components/CoinLogo";
 import { useWallet } from "@/context/WalletContext";
+import { useAutoDismiss } from "@/hooks/useAutoDismiss";
 import {
   MarketTicker,
   buildCustomPairSlug,
@@ -34,6 +35,7 @@ export function MarketsList() {
   const [customIssuer, setCustomIssuer] = useState("");
   const [customCounter, setCustomCounter] = useState<"XLM" | "USDC">("XLM");
   const [customError, setCustomError] = useState<string | null>(null);
+  useAutoDismiss(customError, () => setCustomError(null));
 
   const loadTickers = async () => {
     setIsLoading(true);

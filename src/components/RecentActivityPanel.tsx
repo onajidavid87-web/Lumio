@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { usePrivacy } from "@/context/PrivacyContext";
 import { useWallet } from "@/context/WalletContext";
+import { useAutoDismiss } from "@/hooks/useAutoDismiss";
 import { getExplorerUrl } from "@/lib/network";
 import { AccountActivityItem, fetchAccountActivity } from "@/lib/stellar";
 
@@ -95,6 +96,7 @@ export function RecentActivityPanel() {
   const [items, setItems] = useState<AccountActivityItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useAutoDismiss(error, () => setError(null));
 
   const loadActivity = useCallback(async () => {
     if (!address) return;

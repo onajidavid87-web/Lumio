@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AccountBanner } from "@/components/AccountBanner";
 import { BalancesPanel } from "@/components/BalancesPanel";
 import { ClaimableBalancesPanel } from "@/components/ClaimableBalancesPanel";
+import { PaymentStreamsPanel } from "@/components/PaymentStreamsPanel";
 import { RecentActivityPanel } from "@/components/RecentActivityPanel";
 import { TrustlineForm } from "@/components/TrustlineForm";
 
@@ -25,6 +26,7 @@ export function WalletDashboard() {
         <AccountBanner />
         <ClaimableBalancesPanel />
         <BalancesPanel onOpenAddAsset={() => setIsAddAssetOpen(true)} />
+        <PaymentStreamsPanel />
         <RecentActivityPanel />
       </div>
 

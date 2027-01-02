@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useWallet } from "@/context/WalletContext";
+import { useAutoDismiss } from "@/hooks/useAutoDismiss";
 import { getExplorerUrl } from "@/lib/network";
 import {
   buildChangeTrustXdr,
@@ -31,6 +32,7 @@ export function TrustlineForm({ onClose }: { onClose?: () => void }) {
   const [stage, setStage] = useState<SubmitStage>("idle");
   const [activeAssetLabel, setActiveAssetLabel] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
+  useAutoDismiss(error, () => setError(null));
   const [success, setSuccess] = useState<{
     assetCode: string;
     hash: string;

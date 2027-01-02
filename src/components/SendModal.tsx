@@ -25,6 +25,7 @@ import { ChainLogo, CoinLogo } from "@/components/CoinLogo";
 import { TokenBadge, TokenSelectModal } from "@/components/TokenSelectModal";
 import { useToast } from "@/context/ToastContext";
 import { useWallet } from "@/context/WalletContext";
+import { useAutoDismiss } from "@/hooks/useAutoDismiss";
 import {
   BulkRecipient,
   STREAM_CADENCE_LABELS,
@@ -161,6 +162,7 @@ export function SendModal({ onClose }: { onClose: () => void }) {
 
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useAutoDismiss(error, () => setError(null));
   const [txHash, setTxHash] = useState<string | null>(null);
   const [emailSuccess, setEmailSuccess] = useState<EmailSendSuccess | null>(
     null

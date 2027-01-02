@@ -16,6 +16,7 @@ import {
 import { TokenBadge, TokenSelectModal } from "@/components/TokenSelectModal";
 import { useToast } from "@/context/ToastContext";
 import { useWallet } from "@/context/WalletContext";
+import { useAutoDismiss } from "@/hooks/useAutoDismiss";
 import { getExplorerUrl } from "@/lib/network";
 import {
   buildChangeTrustXdr,
@@ -83,10 +84,12 @@ export function SwapCard() {
   const [isQuoting, setIsQuoting] = useState<boolean>(false);
   const [quoteChecked, setQuoteChecked] = useState<boolean>(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
+  useAutoDismiss(quoteError, () => setQuoteError(null));
 
   const [stage, setStage] = useState<SwapStage>("idle");
   const [isAddingAsset, setIsAddingAsset] = useState<boolean>(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  useAutoDismiss(actionError, () => setActionError(null));
   const [swapSuccess, setSwapSuccess] = useState<{
     sentAmount: string;
     fromCode: string;

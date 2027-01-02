@@ -23,6 +23,7 @@ import { usePrivacy } from "@/context/PrivacyContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useWallet } from "@/context/WalletContext";
+import { useAutoDismiss } from "@/hooks/useAutoDismiss";
 import { getExplorerUrl } from "@/lib/network";
 import {
   StealthBalanceStatus,
@@ -62,10 +63,12 @@ export function ShieldPanel() {
   const [sweepDest, setSweepDest] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [panelError, setPanelError] = useState<string | null>(null);
+  useAutoDismiss(panelError, () => setPanelError(null));
 
   // Import note tab state
   const [importText, setImportText] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
+  useAutoDismiss(importError, () => setImportError(null));
 
   useEffect(() => {
     queueMicrotask(() => {

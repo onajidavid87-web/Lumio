@@ -20,6 +20,7 @@ import { ChainLogo, CoinLogo } from "@/components/CoinLogo";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useWallet } from "@/context/WalletContext";
+import { useAutoDismiss } from "@/hooks/useAutoDismiss";
 import { BRIDGE_CHAINS, BridgeChainId, getBridgeChain } from "@/lib/cctp";
 import {
   EmailClaimPayload,
@@ -78,6 +79,7 @@ export function ClaimLinkClient() {
   const [needsTrustline, setNeedsTrustline] = useState(false);
   const [isAddingTrustline, setIsAddingTrustline] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useAutoDismiss(error, () => setError(null));
   const [claimResult, setClaimResult] = useState<{
     hash: string;
     amount: string;

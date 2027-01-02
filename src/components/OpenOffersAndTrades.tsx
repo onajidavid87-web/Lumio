@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { useWallet } from "@/context/WalletContext";
+import { useAutoDismiss } from "@/hooks/useAutoDismiss";
 import { MarketPair } from "@/lib/markets";
 import {
   TESTNET_EXPLORER_URL,
@@ -103,6 +104,7 @@ export function OpenOffersAndTrades({
   const [tab, setTab] = useState<"offers" | "trades" | "my-trades">("offers");
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  useAutoDismiss(cancelError, () => setCancelError(null));
   const [cancelSuccess, setCancelSuccess] = useState<{
     offerId: string;
     hash: string;

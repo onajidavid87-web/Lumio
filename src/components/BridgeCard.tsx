@@ -19,6 +19,7 @@ import {
 import { ChainLogo, CoinLogo } from "@/components/CoinLogo";
 import { useToast } from "@/context/ToastContext";
 import { useWallet } from "@/context/WalletContext";
+import { useAutoDismiss } from "@/hooks/useAutoDismiss";
 import {
   BRIDGE_CHAINS,
   BridgeChainConfig,
@@ -116,6 +117,7 @@ export function BridgeCard() {
   const [attestationResult, setAttestationResult] =
     useState<CctpAttestationResult | null>(null);
   const [claimError, setClaimError] = useState<string | null>(null);
+  useAutoDismiss(claimError, () => setClaimError(null));
   const [copiedAttestation, setCopiedAttestation] = useState(false);
 
   useEffect(() => {

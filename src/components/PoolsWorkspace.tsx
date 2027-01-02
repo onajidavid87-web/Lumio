@@ -12,6 +12,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { useWallet } from "@/context/WalletContext";
+import { useAutoDismiss } from "@/hooks/useAutoDismiss";
 import { MarketAsset } from "@/lib/markets";
 import {
   PoolOverview,
@@ -69,6 +70,7 @@ export function PoolsWorkspace() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [addingCode, setAddingCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAutoDismiss(error, () => setError(null));
   const [success, setSuccess] = useState<{ text: string; hash: string } | null>(
     null
   );

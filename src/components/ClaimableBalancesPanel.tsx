@@ -12,6 +12,7 @@ import { CoinLogo } from "@/components/CoinLogo";
 import { usePrivacy } from "@/context/PrivacyContext";
 import { useToast } from "@/context/ToastContext";
 import { useWallet } from "@/context/WalletContext";
+import { useAutoDismiss } from "@/hooks/useAutoDismiss";
 import {
   ClaimableBalanceItem,
   buildClaimBalanceXdr,
@@ -48,6 +49,11 @@ export function ClaimableBalancesPanel() {
     type: "success" | "error";
     text: string;
   } | null>(null);
+
+  useAutoDismiss(
+    feedback?.type === "error" ? feedback : null,
+    () => setFeedback(null)
+  );
 
   const loadItems = useCallback(async () => {
     if (!address) return;

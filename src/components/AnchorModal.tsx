@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useWallet } from "@/context/WalletContext";
+import { useAutoDismiss } from "@/hooks/useAutoDismiss";
 import { parseKitError, signTxWithWalletKit } from "@/lib/wallet-kit";
 
 interface AnchorAssetInfo {
@@ -50,6 +51,7 @@ export function AnchorModal({
   const [stageText, setStageText] = useState<string>("");
   const [interactiveUrl, setInteractiveUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAutoDismiss(error, () => setError(null));
 
   const isDeposit = flow === "deposit";
 

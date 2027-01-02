@@ -542,6 +542,40 @@ interface HorizonClaimableBalanceRecord {
   amount: string;
   sponsor?: string;
   last_modified_time?: string;
+  claimants?: { destination: string; predicate: unknown }[];
+}
+
+function isPredicateClaimableNow(
+  predicate: unknown,
+  nowMs: number,
+  createdMs: number
+): boolean {
+  if (!predicate || typeof predicate !== "object") return true;
+  const p = predicate as Record<string, unknown>;
+
+  if (p.unconditional === true) return true;
+  if (typeof p.abs_before_epoch === "string") {
+    const sec = Number(p.abs_before_epoch);
+    if (Number.isFinite(sec)) return nowMs < sec * 1000;
+  }
+  if (typeof p.abs_before === "string") {
+    const ms = Date.parse(p.abs_before);
+    if (Number.isFinite(ms)) return nowMs < ms;
+  }
+  if (typeof p.rel_before === "string") {
+    const sec = Number(p.rel_before);
+    if (Number.isFinite(sec)) return nowMs < createdMs + sec * 1000;
+  }
+  if (p.not && typeof p.not === "object") {
+    return !isPredicateClaimableNow(p.not, nowMs, createdMs);
+  }
+  if (Array.isArray(p.and)) {
+    return p.and.every((sub) => isPredicateClaimableNow(sub, nowMs, createdMs));
+  }
+  if (Array.isArray(p.or)) {
+    return p.or.some((sub) => isPredicateClaimableNow(sub, nowMs, createdMs));
+  }
+  return true;
 }
 
 function parseCanonicalAsset(assetStr: string): {
@@ -587,19 +621,34 @@ export async function fetchClaimableBalances(
     _embedded?: { records?: HorizonClaimableBalanceRecord[] };
   };
   const records = data._embedded?.records ?? [];
+  const nowMs = Date.now();
 
-  return records.map((rec) => {
-    const parsed = parseCanonicalAsset(rec.asset);
-    return {
-      id: rec.id,
-      assetCode: parsed.assetCode,
-      assetIssuer: parsed.assetIssuer,
-      isNative: parsed.isNative,
-      amount: rec.amount,
-      sponsor: rec.sponsor ?? null,
-      lastModifiedTime: rec.last_modified_time ?? "",
-    };
-  });
+  return records
+    .filter((rec) => {
+      if (!Array.isArray(rec.claimants) || rec.claimants.length === 0) {
+        return true;
+      }
+      const claimant = rec.claimants.find(
+        (c) => c.destination === accountAddress
+      );
+      if (!claimant) return false;
+      const createdMs = rec.last_modified_time
+        ? Date.parse(rec.last_modified_time) || nowMs
+        : nowMs;
+      return isPredicateClaimableNow(claimant.predicate, nowMs, createdMs);
+    })
+    .map((rec) => {
+      const parsed = parseCanonicalAsset(rec.asset);
+      return {
+        id: rec.id,
+        assetCode: parsed.assetCode,
+        assetIssuer: parsed.assetIssuer,
+        isNative: parsed.isNative,
+        amount: rec.amount,
+        sponsor: rec.sponsor ?? null,
+        lastModifiedTime: rec.last_modified_time ?? "",
+      };
+    });
 }
 
 export interface BuildClaimBalanceParams {

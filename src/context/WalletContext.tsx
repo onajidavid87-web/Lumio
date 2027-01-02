@@ -12,6 +12,7 @@ import {
   readStoredNetwork,
   setActiveNetwork,
 } from "@/lib/network";
+import { useAutoDismiss } from "@/hooks/useAutoDismiss";
 import {
   AccountSnapshot,
   extractStellarErrorMessage,
@@ -58,6 +59,9 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [isLoadingBalances, setIsLoadingBalances] = useState(false);
   const [balancesError, setBalancesError] = useState<string | null>(null);
   const [isFunding, setIsFunding] = useState(false);
+
+  useAutoDismiss(walletError, () => setWalletError(null));
+  useAutoDismiss(balancesError, () => setBalancesError(null));
 
   const loadBalances = useCallback(async (targetAddress: string) => {
     setIsLoadingBalances(true);
